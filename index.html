@@ -530,7 +530,7 @@ body {
     <div id="currentWeatherOverlay" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(to bottom,rgba(0,0,0,0.45) 0%,transparent 75%);pointer-events:none;">
       <div class="wx-ov-inner">
         <div>
-          <div class="wx-ov-lbl"><span style="opacity:0.8;">v3</span> Current Summit Weather</div>
+          <div class="wx-ov-lbl"><span style="opacity:0.8;">v4</span> Current Summit Weather</div>
           <div id="wxCondName" class="wx-ov-cond"></div>
           <div id="wxTempLarge" class="wx-ov-temp"></div>
         </div>
@@ -1349,9 +1349,12 @@ loadAlerts();
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   // Snow (and its shadows) are blue-dominant; the red groomer has R > B.
   // Score = B - R: positive = blueish (snow or snow-shadow), negative = reddish.
-  // Thresholds tuned so the groomer's tracks (blueness ~30-40) stay mostly
-  // opaque while real snow (blueness 70+) drops fully to transparent.
-  const FADE_LO = 35, FADE_HI = 65;
+  const FADE_LO = 30, FADE_HI = 60;
+  // Inner safe ellipse — pixels inside this always stay fully opaque regardless
+  // of colour, so the whole groomer (plow + body + tracks) is never keyed out.
+  // Only the snow around it goes through chroma.
+  const SAFE_W_FRAC = 0.32;  // half-width as fraction of canvas
+  const SAFE_H_FRAC = 0.46;  // half-height as fraction of canvas (groomer is taller than wide)
   function processFrame() {
     if (!video.videoWidth) return;
     const cw = canvas.width, ch = canvas.height;
@@ -1362,10 +1365,20 @@ loadAlerts();
     ctx.drawImage(video, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
     const img = ctx.getImageData(0, 0, cw, ch);
     const d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const blueness = d[i+2] - d[i];  // B - R
-      if (blueness >= FADE_HI)      d[i+3] = 0;
-      else if (blueness > FADE_LO)  d[i+3] = Math.round(255 * (FADE_HI - blueness) / (FADE_HI - FADE_LO));
+    const cx = cw / 2, cy = ch / 2;
+    const sa = cw * SAFE_W_FRAC, sb = ch * SAFE_H_FRAC;
+    for (let y = 0, i = 0; y < ch; y++) {
+      const ny = (y - cy) / sb;
+      const ny2 = ny * ny;
+      for (let x = 0; x < cw; x++, i += 4) {
+        const nx = (x - cx) / sa;
+        // Inside the safe ellipse → leave fully opaque so the groomer
+        // (plow, body, tracks) is never keyed regardless of colour.
+        if (nx * nx + ny2 <= 1) continue;
+        const blueness = d[i+2] - d[i];  // B - R
+        if (blueness >= FADE_HI)      d[i+3] = 0;
+        else if (blueness > FADE_LO)  d[i+3] = Math.round(255 * (FADE_HI - blueness) / (FADE_HI - FADE_LO));
+      }
     }
     ctx.putImageData(img, 0, 0);
   }
