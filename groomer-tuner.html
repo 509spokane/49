@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<title>Groomer chroma tuner</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #e2e8f0; padding: 16px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { font-size: 13px; color: #94a3b8; margin: 0 0 14px; line-height: 1.4; }
+  .stage { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  .preview { position: relative; background: #334155; border-radius: 8px; padding: 0; width: 320px; aspect-ratio: 504 / 820; overflow: hidden; }
+  .preview.checker { background-image:
+    linear-gradient(45deg, #475569 25%, transparent 25%),
+    linear-gradient(-45deg, #475569 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #475569 75%),
+    linear-gradient(-45deg, transparent 75%, #475569 75%);
+    background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0; }
+  .preview.header-bg { background: #e2e8f0 url('49header.png') center / cover no-repeat; }
+  .preview video { display: none; }
+  .preview canvas { display: block; width: 100%; height: 100%; }
+  .overlay { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: difference; }
+  .sides { display: flex; flex-direction: column; gap: 14px; flex: 1 1 320px; min-width: 300px; }
+  .ctrls { background: #1e293b; border-radius: 8px; padding: 14px; }
+  .row { display: grid; grid-template-columns: 110px 1fr 54px; gap: 10px; align-items: center; margin-bottom: 10px; font-size: 13px; }
+  .row:last-child { margin-bottom: 0; }
+  .row label { color: #cbd5e1; font-weight: 600; }
+  .row input[type=range] { width: 100%; }
+  .row .val { font-family: ui-monospace, monospace; color: #fbbf24; text-align: right; font-weight: 700; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  button { background: #2563eb; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  button.secondary { background: #334155; }
+  button.danger { background: #b91c1c; }
+  .code { background: #0b1220; border-radius: 6px; padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 12px; color: #cbd5e1; white-space: pre; overflow-x: auto; margin-top: 10px; }
+  .mode { display: flex; gap: 6px; margin-bottom: 10px; }
+  .mode button { font-size: 12px; padding: 6px 10px; }
+  .mode button.on { background: #22c55e; color: #000; }
+  .safe-marker { position: absolute; border: 1px dashed #22c55e; border-radius: 50%; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; opacity: 0.7; }
+</style>
+</head>
+<body>
+<h1>Chroma tuner</h1>
+<p>Drag the sliders — the preview updates live. "Save" writes the values to this browser so the live site uses them on its next load; "Revert" clears them.</p>
+
+<div class="stage">
+  <div>
+    <div class="mode">
+      <button id="bgTrans" class="on" type="button">Transparent bg</button>
+      <button id="bgHeader" type="button">Header bg</button>
+    </div>
+    <div class="preview checker" id="preview">
+      <video id="src" src="groomer.mp4" autoplay loop muted playsinline preload="auto"></video>
+      <canvas id="out" width="252" height="410"></canvas>
+      <div class="safe-marker" id="safeMarker"></div>
+    </div>
+  </div>
+
+  <div class="sides">
+    <div class="ctrls">
+      <div class="row">
+        <label>FADE_LO</label>
+        <input type="range" id="lo" min="0" max="150" step="1" value="30" />
+        <span class="val" id="loV">30</span>
+      </div>
+      <div class="row">
+        <label>FADE_HI</label>
+        <input type="range" id="hi" min="0" max="200" step="1" value="60" />
+        <span class="val" id="hiV">60</span>
+      </div>
+      <div class="row">
+        <label>Safe width</label>
+        <input type="range" id="sw" min="0" max="0.5" step="0.01" value="0.32" />
+        <span class="val" id="swV">0.32</span>
+      </div>
+      <div class="row">
+        <label>Safe height</label>
+        <input type="range" id="sh" min="0" max="0.6" step="0.01" value="0.46" />
+        <span class="val" id="shV">0.46</span>
+      </div>
+      <div class="buttons">
+        <button id="save" type="button">Save to this browser</button>
+        <button id="revert" type="button" class="secondary">Revert</button>
+      </div>
+      <div class="code" id="code"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const video = document.getElementById('src');
+const canvas = document.getElementById('out');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+const preview = document.getElementById('preview');
+const marker = document.getElementById('safeMarker');
+
+const lo = document.getElementById('lo');
+const hi = document.getElementById('hi');
+const sw = document.getElementById('sw');
+const sh = document.getElementById('sh');
+const loV = document.getElementById('loV');
+const hiV = document.getElementById('hiV');
+const swV = document.getElementById('swV');
+const shV = document.getElementById('shV');
+const code = document.getElementById('code');
+
+// Prefill from localStorage if present
+try {
+  const saved = JSON.parse(localStorage.getItem('groomerChroma') || 'null');
+  if (saved && typeof saved === 'object') {
+    if (typeof saved.lo === 'number') lo.value = saved.lo;
+    if (typeof saved.hi === 'number') hi.value = saved.hi;
+    if (typeof saved.sw === 'number') sw.value = saved.sw;
+    if (typeof saved.sh === 'number') sh.value = saved.sh;
+  }
+} catch (e) {}
+
+function updateLabels() {
+  loV.textContent = lo.value;
+  hiV.textContent = hi.value;
+  swV.textContent = (+sw.value).toFixed(2);
+  shV.textContent = (+sh.value).toFixed(2);
+  const sww = Math.round(+sw.value * 200);
+  const shh = Math.round(+sh.value * 200);
+  marker.style.width = sww + '%';
+  marker.style.height = shh + '%';
+  code.textContent =
+    'const FADE_LO = ' + lo.value + ', FADE_HI = ' + hi.value + ';\n' +
+    'const SAFE_W_FRAC = ' + (+sw.value).toFixed(2) + ';\n' +
+    'const SAFE_H_FRAC = ' + (+sh.value).toFixed(2) + ';';
+}
+
+function process() {
+  if (!video.videoWidth) return;
+  const cw = canvas.width, ch = canvas.height;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const scale = Math.max(cw / vw, ch / vh);
+  const dw = vw * scale, dh = vh * scale;
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.drawImage(video, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+  const img = ctx.getImageData(0, 0, cw, ch);
+  const d = img.data;
+  const FADE_LO = +lo.value, FADE_HI = +hi.value;
+  const SAFE_W_FRAC = +sw.value, SAFE_H_FRAC = +sh.value;
+  const cx = cw / 2, cy = ch / 2;
+  const sa = cw * SAFE_W_FRAC, sb = ch * SAFE_H_FRAC;
+  for (let y = 0, i = 0; y < ch; y++) {
+    const ny = (y - cy) / sb;
+    const ny2 = ny * ny;
+    for (let x = 0; x < cw; x++, i += 4) {
+      const nx = (x - cx) / sa;
+      if (sa > 0 && sb > 0 && nx * nx + ny2 <= 1) continue;
+      const blueness = d[i+2] - d[i];
+      if (blueness >= FADE_HI)      d[i+3] = 0;
+      else if (blueness > FADE_LO)  d[i+3] = Math.round(255 * (FADE_HI - blueness) / (FADE_HI - FADE_LO));
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+[lo, hi, sw, sh].forEach(el => el.addEventListener('input', updateLabels));
+
+if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+  const step = () => { process(); video.requestVideoFrameCallback(step); };
+  video.requestVideoFrameCallback(step);
+} else {
+  const step = () => { process(); requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+const kick = () => { const p = video.play(); if (p && p.catch) p.catch(() => {}); };
+video.addEventListener('loadeddata', kick);
+if (video.readyState >= 2) kick();
+
+document.getElementById('save').addEventListener('click', () => {
+  localStorage.setItem('groomerChroma', JSON.stringify({
+    lo: +lo.value, hi: +hi.value, sw: +sw.value, sh: +sh.value
+  }));
+  alert('Saved. Refresh the main page to see these values in action.');
+});
+document.getElementById('revert').addEventListener('click', () => {
+  localStorage.removeItem('groomerChroma');
+  lo.value = 30; hi.value = 60; sw.value = 0.32; sh.value = 0.46;
+  updateLabels();
+});
+
+document.getElementById('bgTrans').addEventListener('click', () => {
+  preview.classList.remove('header-bg');
+  preview.classList.add('checker');
+  document.getElementById('bgTrans').classList.add('on');
+  document.getElementById('bgHeader').classList.remove('on');
+});
+document.getElementById('bgHeader').addEventListener('click', () => {
+  preview.classList.remove('checker');
+  preview.classList.add('header-bg');
+  document.getElementById('bgHeader').classList.add('on');
+  document.getElementById('bgTrans').classList.remove('on');
+});
+
+updateLabels();
+</script>
+</body>
+</html>

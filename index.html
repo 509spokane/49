@@ -1349,12 +1349,22 @@ loadAlerts();
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   // Snow (and its shadows) are blue-dominant; the red groomer has R > B.
   // Score = B - R: positive = blueish (snow or snow-shadow), negative = reddish.
-  const FADE_LO = 30, FADE_HI = 60;
+  let FADE_LO = 30, FADE_HI = 60;
   // Inner safe ellipse — pixels inside this always stay fully opaque regardless
   // of colour, so the whole groomer (plow + body + tracks) is never keyed out.
   // Only the snow around it goes through chroma.
-  const SAFE_W_FRAC = 0.32;  // half-width as fraction of canvas
-  const SAFE_H_FRAC = 0.46;  // half-height as fraction of canvas (groomer is taller than wide)
+  let SAFE_W_FRAC = 0.32;  // half-width as fraction of canvas
+  let SAFE_H_FRAC = 0.46;  // half-height as fraction of canvas (groomer is taller than wide)
+  // Per-browser overrides from groomer-tuner.html
+  try {
+    const t = JSON.parse(localStorage.getItem('groomerChroma') || 'null');
+    if (t && typeof t === 'object') {
+      if (typeof t.lo === 'number') FADE_LO = t.lo;
+      if (typeof t.hi === 'number') FADE_HI = t.hi;
+      if (typeof t.sw === 'number') SAFE_W_FRAC = t.sw;
+      if (typeof t.sh === 'number') SAFE_H_FRAC = t.sh;
+    }
+  } catch (e) {}
   function processFrame() {
     if (!video.videoWidth) return;
     const cw = canvas.width, ch = canvas.height;
