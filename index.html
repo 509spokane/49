@@ -530,7 +530,7 @@ body {
     <div id="currentWeatherOverlay" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(to bottom,rgba(0,0,0,0.45) 0%,transparent 75%);pointer-events:none;">
       <div class="wx-ov-inner">
         <div>
-          <div class="wx-ov-lbl"><span style="opacity:0.8;">v2</span> Current Summit Weather</div>
+          <div class="wx-ov-lbl"><span style="opacity:0.8;">v3</span> Current Summit Weather</div>
           <div id="wxCondName" class="wx-ov-cond"></div>
           <div id="wxTempLarge" class="wx-ov-temp"></div>
         </div>
@@ -1349,8 +1349,9 @@ loadAlerts();
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   // Snow (and its shadows) are blue-dominant; the red groomer has R > B.
   // Score = B - R: positive = blueish (snow or snow-shadow), negative = reddish.
-  // Fade pixels where blueness is above FADE_LO, fully transparent above FADE_HI.
-  const FADE_LO = 18, FADE_HI = 45;
+  // Thresholds tuned so the groomer's tracks (blueness ~30-40) stay mostly
+  // opaque while real snow (blueness 70+) drops fully to transparent.
+  const FADE_LO = 35, FADE_HI = 65;
   function processFrame() {
     if (!video.videoWidth) return;
     const cw = canvas.width, ch = canvas.height;
