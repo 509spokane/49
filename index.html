@@ -73,7 +73,7 @@ body {
 }
 .stats-row.stat-labels > div {
   font-weight: 600;
-  font-size: 11px;
+  font-size: 12px;
   color: #475569;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -85,7 +85,7 @@ body {
 .stats-row.stat-labels > div:last-child  { border-radius: 0 6px 0 0; }
 .stats-row.stat-values > div {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 15px;
   color: #1e293b;
   background: #f1f5f9;
   border-right: 1px solid #e2e8f0;
@@ -163,11 +163,20 @@ body {
 .sec-hdr {
   display: block;
   font-weight: 700;
-  font-size: 24px;
+  font-size: 22px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #111;
   line-height: 1.15;
+}
+.sec-src {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #64748b;
+  margin-left: 6px;
+  vertical-align: middle;
   white-space: nowrap;
 }
 .sec-asof {
@@ -186,7 +195,7 @@ body {
   position: relative;
 }
 /* Fixed row heights keep the five day columns aligned with the band labels */
-.fc-col { flex: 1; min-width: 0; text-align: center; font-size: 13px; }
+.fc-col { flex: 1; min-width: 0; text-align: center; font-size: 14px; }
 .fc-col > div { height: 30px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-top: 1px solid rgba(0,0,0,0.05); white-space: nowrap; }
 .fc-col > .fc-h { border-top: none; background: #94a3b8; color: #fff; font-weight: 700; border-radius: 6px 6px 0 0; }
 .fc-col > .fc-band { height: 20px; background: #cbd5e1; border-top: none; }
@@ -206,7 +215,7 @@ body {
 .z0 { position: relative; display: inline-block; }
 .z0::after { content: ''; position: absolute; left: 50%; top: 52%; width: 0.09em; height: 0.78em; background: currentColor; transform: translate(-50%, -50%) rotate(32deg); border-radius: 1px; }
 .weather-temp.hidden { display: none; }
-.snow-label { font-size: 10px; font-weight: 500; color: #64748b; }
+.snow-label { font-size: 11px; font-weight: 500; color: #64748b; }
 .mb-wrap { position: relative; display: inline-block; width: 0; overflow: visible; }
 .mb-gif { position: absolute; top: -14px; left: 2px; width: 32px; height: 32px; object-fit: contain; z-index: 10; }
 .mb-gif[src$="shocked.jpg"] { filter: brightness(1.6); }
@@ -330,7 +339,7 @@ body {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 14px;
   color: #334155;
   padding: 2px 0;
 }
@@ -437,7 +446,7 @@ body {
 
 <div id="secw-forecast">
 <!-- Forecast cards -->
-<div class="forecast-caption"><a href="#" id="noaaForecastLink" class="sec-hdr" style="color:inherit;text-decoration:none;cursor:pointer;">NOAA Snow Forecast ⧉</a><span id="noaaUpdated" class="sec-asof"></span></div>
+<div class="forecast-caption"><a href="#" id="noaaForecastLink" class="sec-hdr" style="color:inherit;text-decoration:none;cursor:pointer;">NOAA Snow Forecast<span class="sec-src">Source</span></a><span id="noaaUpdated" class="sec-asof"></span></div>
 <div class="forecast-grid reserving" id="forecastGrid"></div>
 </div>
 
@@ -454,7 +463,7 @@ body {
 <!-- Lift Status -->
 <div id="groomingSection" style="display:none;margin:0 10px 10px;">
   <div style="margin-bottom:6px;">
-    <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" class="sec-hdr" style="text-decoration:none;">Lift Status ⧉</a>
+    <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" class="sec-hdr" style="text-decoration:none;">Lift Status<span class="sec-src">Source</span></a>
     <span id="liftsAsOf" class="sec-asof"></span>
   </div>
   <div id="liftsGrid" style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:2px 12px;"><span style="font-size:12px;color:#94a3b8;">Loading...</span></div>
@@ -787,7 +796,7 @@ async function loadStats() {
 
     statsOverlay.innerHTML = `
       <div class="stats-header">
-        <a href="https://www.ski49n.com/mountain-info/expanded-conditions" target="_blank" class="sec-hdr" style="text-decoration:none;">Latest Snowfall ⧉</a>
+        <a href="https://www.ski49n.com/mountain-info/expanded-conditions" target="_blank" class="sec-hdr" style="text-decoration:none;">Latest Snowfall<span class="sec-src">Source</span></a>
         <span class="sec-asof">${asOfHtml(formatUpdated(t.updated || ''))}</span>
       </div>
       <div class="stats-table">
