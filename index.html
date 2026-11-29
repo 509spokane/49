@@ -308,31 +308,29 @@ body {
 .mb-wrap { position: relative; display: inline-block; width: 0; overflow: visible; }
 .mb-gif { position: absolute; top: -14px; left: 2px; width: 32px; height: 32px; object-fit: contain; z-index: 10; }
 .mb-gif[src$="shocked.jpg"] { filter: brightness(1.6); }
-/* Snow-groomer driving the N in NORTH on the header */
-.header-groomer-svg {
+/* Snow-groomer driving the N in NORTH on the header.
+   JS positions .header-groomer-wrap along the N path on every frame — using SVG
+   <animateMotion> + <foreignObject> doesn't play on iOS Safari. */
+.header-groomer-wrap {
   position: absolute;
-  top: 0; left: 0; width: 100%; height: 100%;
+  top: 0; left: 0;
+  width: 6.6%;      /* ~100 of the 1520 image units */
+  aspect-ratio: 1 / 1;
   pointer-events: none;
   z-index: 5;
+  transform-origin: center center;
+  will-change: transform;
 }
-.header-groomer-video, .header-groomer-emoji {
+.header-groomer-video {
   display: block;
   width: 100%; height: 100%;
   object-fit: cover;
+  /* Groomer faces up in the source clip; pre-rotate so its forward = +x. */
+  transform: rotate(90deg);
   /* Soft radial fade so the surrounding "snow" in the clip fades to transparent
      and the groomer blends into the header art instead of sitting in a visible disc. */
   -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 22%, rgba(0,0,0,0) 60%);
           mask-image: radial-gradient(circle at 50% 50%, #000 22%, rgba(0,0,0,0) 60%);
-}
-/* The source clip has the groomer facing UP. animateMotion rotate="auto" aligns
-   the element's +x axis with the path tangent, so we pre-rotate the video 90°
-   (its "up" becomes +x) and the groomer ends up facing along the path. */
-.header-groomer-video { transform: rotate(90deg); }
-.header-groomer-emoji {
-  font-size: 48px;
-  line-height: 56px;
-  text-align: center;
-  background: transparent;
 }
 /* Current Weather image overlay */
 .wx-ov-inner { display:flex; justify-content:space-between; align-items:flex-start; padding:8px 12px; color:#fff; }
@@ -524,25 +522,11 @@ body {
     <a href="https://ski49n.com">
       <img src="49header.png" alt="49° North" style="width:100%;display:block;" />
     </a>
-    <!-- Snow-groomer driving the N in NORTH. -->
-    <svg class="header-groomer-svg" viewBox="0 0 1520 380" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <!-- Path of the N: bottom-left up, down the diagonal, up the right side -->
-        <path id="n-drive-path" d="M 652 298 L 652 82 L 888 298 L 888 82" fill="none"/>
-      </defs>
-      <g>
-        <!-- Alternate forward/back so the loop is seamless and the groomer
-             just drives back the way it came. -->
-        <animateMotion dur="20s" repeatCount="indefinite" rotate="auto"
-                       keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear">
-          <mpath href="#n-drive-path"/>
-        </animateMotion>
-        <foreignObject x="-50" y="-50" width="100" height="100">
-          <video xmlns="http://www.w3.org/1999/xhtml" class="header-groomer-video"
-                 src="groomer.mp4" autoplay loop muted playsinline></video>
-        </foreignObject>
-      </g>
-    </svg>
+    <!-- Snow-groomer driving the N in NORTH. JS drives it on every frame. -->
+    <div class="header-groomer-wrap">
+      <video class="header-groomer-video" src="groomer.mp4"
+             autoplay loop muted playsinline preload="auto"></video>
+    </div>
     <div id="currentWeatherOverlay" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(to bottom,rgba(0,0,0,0.45) 0%,transparent 75%);pointer-events:none;">
       <div class="wx-ov-inner">
         <div>
@@ -1355,6 +1339,58 @@ loadLifts().finally(clearReserve('secw-lifts'));
 loadForecast().finally(clearReserve('forecastGrid'));
 loadCurrentWeather();
 loadAlerts();
+
+// Snow-groomer drive animation along the N in NORTH.
+(function() {
+  const wrap = document.querySelector('.header-groomer-wrap');
+  if (!wrap) return;
+  const img = wrap.parentElement.querySelector('img');
+  if (!img) return;
+  // The four corners of the N, as fractions of the header image.
+  // Open groomer-calibrate.html to click new corners and save them locally.
+  const Nx1 = 652 / 1520, Nx2 = 888 / 1520;
+  const Ny1 = 82  / 380,  Ny2 = 298 / 380;
+  let pts = [
+    { x: Nx1, y: Ny2 },  // 0: bottom-left (start)
+    { x: Nx1, y: Ny1 },  // 1: top-left
+    { x: Nx2, y: Ny2 },  // 2: bottom-right
+    { x: Nx2, y: Ny1 }   // 3: top-right
+  ];
+  try {
+    const saved = JSON.parse(localStorage.getItem('groomerN') || 'null');
+    if (saved && saved.length === 4 && saved.every(p => typeof p.x === 'number' && typeof p.y === 'number')) {
+      pts = saved;
+    }
+  } catch (e) {}
+  // Segment lengths in display pixels depend on image size, so recompute each tick.
+  const DURATION_MS = 20000; // whole loop (forward trip + back trip)
+  function tick(ts) {
+    const iw = img.clientWidth, ih = img.clientHeight;
+    if (!iw) { requestAnimationFrame(tick); return; }
+    // Distances in display pixels for each of the 3 segments
+    const d01 = Math.hypot((pts[1].x-pts[0].x)*iw, (pts[1].y-pts[0].y)*ih);
+    const d12 = Math.hypot((pts[2].x-pts[1].x)*iw, (pts[2].y-pts[1].y)*ih);
+    const d23 = Math.hypot((pts[3].x-pts[2].x)*iw, (pts[3].y-pts[2].y)*ih);
+    const total = d01 + d12 + d23;
+    const t = (ts % DURATION_MS) / DURATION_MS;
+    // Forward 0->0.5, backward 0.5->1
+    const u = t < 0.5 ? t * 2 : (1 - t) * 2;
+    const dist = u * total;
+    let a, b, segU;
+    if (dist < d01)        { a = pts[0]; b = pts[1]; segU = dist / d01; }
+    else if (dist < d01 + d12) { a = pts[1]; b = pts[2]; segU = (dist - d01) / d12; }
+    else                   { a = pts[2]; b = pts[3]; segU = (dist - d01 - d12) / d23; }
+    const x = (a.x + (b.x - a.x) * segU) * iw;
+    const y = (a.y + (b.y - a.y) * segU) * ih;
+    const dx = (b.x - a.x) * iw, dy = (b.y - a.y) * ih;
+    let angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (t >= 0.5) angle += 180;  // backward trip: groomer turns around
+    const wW = wrap.offsetWidth, wH = wrap.offsetHeight;
+    wrap.style.transform = `translate(${x - wW/2}px, ${y - wH/2}px) rotate(${angle}deg)`;
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
 
 // Settings
 const conditionsEl = document.getElementById('statsOverlay');

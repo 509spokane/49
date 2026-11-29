@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Groomer path calibration</title>
+<style>
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #e2e8f0; padding: 16px; }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  p { font-size: 14px; color: #94a3b8; margin: 4px 0 12px; line-height: 1.4; }
+  .frame { position: relative; display: block; max-width: 900px; margin: 0 auto; background: #000; cursor: crosshair; user-select: none; }
+  .frame img { width: 100%; height: auto; display: block; }
+  .frame svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+  .dot { fill: #fbbf24; stroke: #000; stroke-width: 1.5; }
+  .dot.active { fill: #22c55e; }
+  .dot-label { font: 700 10px -apple-system, sans-serif; fill: #fff; text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: #000; stroke-width: 3; }
+  .path-line { stroke: #fbbf24; stroke-width: 3; fill: none; opacity: 0.8; }
+  .ctrls { max-width: 900px; margin: 14px auto 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button { background: #2563eb; color: #fff; border: none; border-radius: 6px; padding: 9px 16px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  button.secondary { background: #334155; }
+  .result { margin-top: 14px; max-width: 900px; margin-left: auto; margin-right: auto; background: #1e293b; border-radius: 6px; padding: 12px; font-family: ui-monospace, monospace; font-size: 13px; white-space: pre; overflow-x: auto; }
+  .step { font-weight: 700; color: #fbbf24; }
+</style>
+</head>
+<body>
+<h1>Calibrate the N path for the groomer</h1>
+<p>Click the <span class="step">four corners of the letter N</span> in this order: <b>1)</b> bottom-left, <b>2)</b> top-left, <b>3)</b> bottom-right, <b>4)</b> top-right. The yellow line is the path the groomer will drive. Click "Use these on the live site" to save and apply — the main page will pick it up on its next load.</p>
+
+<div class="frame" id="frame">
+  <img id="hdr" src="49header.png" alt="49° North header" />
+  <svg id="layer" viewBox="0 0 100 100" preserveAspectRatio="none">
+    <polyline id="pathLine" class="path-line" points="" />
+    <g id="dots"></g>
+  </svg>
+</div>
+
+<div class="ctrls">
+  <button id="btnReset" type="button" class="secondary">Reset</button>
+  <button id="btnSave" type="button">Use these on the live site</button>
+  <button id="btnRevert" type="button" class="secondary">Revert to default</button>
+  <span id="status" style="font-size:13px;color:#94a3b8;"></span>
+</div>
+
+<div class="result" id="result">(click four points to begin)</div>
+
+<script>
+const frame = document.getElementById('frame');
+const img = document.getElementById('hdr');
+const svg = document.getElementById('layer');
+const dotsG = document.getElementById('dots');
+const pathLine = document.getElementById('pathLine');
+const result = document.getElementById('result');
+const status = document.getElementById('status');
+
+const labels = ['1 bottom-left', '2 top-left', '3 bottom-right', '4 top-right'];
+let pts = [];  // each {x,y} in image fractions 0..1
+
+// Prefill from localStorage if present
+try {
+  const saved = JSON.parse(localStorage.getItem('groomerN') || 'null');
+  if (saved && saved.length === 4) { pts = saved; }
+} catch (e) {}
+
+function render() {
+  dotsG.innerHTML = '';
+  pts.forEach((p, i) => {
+    const cx = p.x * 100, cy = p.y * 100;
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', cx); c.setAttribute('cy', cy);
+    c.setAttribute('r', 1.2);
+    c.setAttribute('class', 'dot' + (i === pts.length - 1 ? ' active' : ''));
+    c.setAttribute('vector-effect', 'non-scaling-stroke');
+    dotsG.appendChild(c);
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('x', cx); t.setAttribute('y', cy - 2.5);
+    t.setAttribute('class', 'dot-label');
+    t.textContent = i + 1;
+    dotsG.appendChild(t);
+  });
+  // Path order: 0 -> 1 -> 2 -> 3
+  if (pts.length >= 2) {
+    pathLine.setAttribute('points', pts.map(p => `${p.x*100},${p.y*100}`).join(' '));
+  } else {
+    pathLine.setAttribute('points', '');
+  }
+  if (pts.length < 4) {
+    status.textContent = `Next click: ${labels[pts.length]}`;
+    result.textContent = '(click four points to begin)';
+  } else {
+    status.textContent = `4 points set — click "Use these on the live site" to apply.`;
+    const o = {
+      Nx1: pts[0].x.toFixed(4),
+      Nx2: pts[2].x.toFixed(4),
+      Ny1: pts[1].y.toFixed(4),
+      Ny2: pts[0].y.toFixed(4)
+    };
+    result.textContent =
+      'Normalised fractions of the header image:\n' +
+      '  left vertical  x = ' + o.Nx1 + '\n' +
+      '  right vertical x = ' + o.Nx2 + '\n' +
+      '  top y          = ' + o.Ny1 + '\n' +
+      '  bottom y       = ' + o.Ny2 + '\n' +
+      '\nPixel coords on the 1520x380 source image:\n' +
+      '  ' + Math.round(pts[0].x*1520) + ', ' + Math.round(pts[0].y*380) + '\n' +
+      '  ' + Math.round(pts[1].x*1520) + ', ' + Math.round(pts[1].y*380) + '\n' +
+      '  ' + Math.round(pts[2].x*1520) + ', ' + Math.round(pts[2].y*380) + '\n' +
+      '  ' + Math.round(pts[3].x*1520) + ', ' + Math.round(pts[3].y*380);
+  }
+}
+
+frame.addEventListener('click', (e) => {
+  if (pts.length >= 4) pts = [];
+  const r = img.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width;
+  const y = (e.clientY - r.top) / r.height;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  pts.push({ x, y });
+  render();
+});
+
+document.getElementById('btnReset').addEventListener('click', () => { pts = []; render(); });
+document.getElementById('btnSave').addEventListener('click', () => {
+  if (pts.length !== 4) { alert('Click all four corners first.'); return; }
+  localStorage.setItem('groomerN', JSON.stringify(pts));
+  status.textContent = 'Saved! Open / refresh the main page to see it drive the new N.';
+});
+document.getElementById('btnRevert').addEventListener('click', () => {
+  localStorage.removeItem('groomerN');
+  pts = [];
+  render();
+  status.textContent = 'Reverted. The main page will use the baked-in default on next load.';
+});
+
+render();
+</script>
+</body>
+</html>
