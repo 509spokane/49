@@ -73,7 +73,7 @@ body {
 }
 .stats-row.stat-labels > div {
   font-weight: 600;
-  font-size: 12px;
+  font-size: 13px;
   color: #475569;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -85,7 +85,7 @@ body {
 .stats-row.stat-labels > div:last-child  { border-radius: 0 6px 0 0; }
 .stats-row.stat-values > div {
   font-weight: 600;
-  font-size: 15px;
+  font-size: 17px;
   color: #1e293b;
   background: #f1f5f9;
   border-right: 1px solid #e2e8f0;
@@ -190,9 +190,9 @@ body {
 
 /* Reserve slot heights while data is loading so webcams don't jump down. Cleared once each section has loaded. */
 #secw-specialNotes.reserving { min-height: 101px; }
-#secw-snowfall.reserving { min-height: 122px; }
+#secw-snowfall.reserving { min-height: 127px; }
 #forecastGrid.reserving { min-height: 190px; }
-#secw-lifts.reserving { min-height: 155px; }
+#secw-lifts.reserving { min-height: 179px; }
 #specialNotesDismissedHint {
   display: none;
   font-size: 11px;
@@ -284,7 +284,7 @@ body {
   position: relative;
 }
 /* Fixed row heights keep the five day columns aligned with the band labels */
-.fc-col { flex: 1; min-width: 0; text-align: center; font-size: 14px; }
+.fc-col { flex: 1; min-width: 0; text-align: center; font-size: 15px; }
 .fc-col > div { height: 30px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-top: 1px solid rgba(0,0,0,0.05); white-space: nowrap; }
 .fc-col > .fc-h { border-top: none; background: #94a3b8; color: #fff; font-weight: 700; border-radius: 6px 6px 0 0; }
 .fc-col > .fc-band { height: 20px; background: #cbd5e1; border-top: none; }
@@ -304,7 +304,7 @@ body {
 .z0 { position: relative; display: inline-block; }
 .z0::after { content: ''; position: absolute; left: 50%; top: 52%; width: 0.09em; height: 0.78em; background: currentColor; transform: translate(-50%, -50%) rotate(32deg); border-radius: 1px; }
 .weather-temp.hidden { display: none; }
-.snow-label { font-size: 11px; font-weight: 500; color: #64748b; }
+.snow-label { font-size: 12px; font-weight: 500; color: #64748b; }
 .mb-wrap { position: relative; display: inline-block; width: 0; overflow: visible; }
 .mb-gif { position: absolute; top: -14px; left: 2px; width: 32px; height: 32px; object-fit: contain; z-index: 10; }
 .mb-gif[src$="shocked.jpg"] { filter: brightness(1.6); }
@@ -428,7 +428,7 @@ body {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 14px;
+  font-size: 15px;
   color: #334155;
   padding: 2px 0;
 }
