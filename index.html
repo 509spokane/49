@@ -105,11 +105,25 @@ body {
   position: absolute !important;
   top: 50% !important;
   left: 50% !important;
-  transform: translate(-50%, -50%);
+  transform-origin: center center;
   width: auto !important;
   height: auto !important;
-  max-width: 100vw;
-  max-height: 100vh;
+}
+/* Portrait phone: rotate 90° CW so the landscape image fills the tall screen. */
+@media (orientation: portrait) {
+  #lodgeAnimationContainer.fullscreen > img {
+    transform: translate(-50%, -50%) rotate(90deg);
+    max-width: 100vh;
+    max-height: 100vw;
+  }
+}
+/* Landscape phone: image is already landscape, show it as-is so turning the phone looks the same. */
+@media (orientation: landscape) {
+  #lodgeAnimationContainer.fullscreen > img {
+    transform: translate(-50%, -50%);
+    max-width: 100vw;
+    max-height: 100vh;
+  }
 }
 #lodgeBackButton.fullscreen { position: fixed; top: 16px; left: 16px; right: auto; z-index: 2100; font-size: 14px; padding: 7px 14px; }
 
