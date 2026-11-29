@@ -1347,15 +1347,16 @@ loadAlerts();
   const canvas = document.querySelector('.header-groomer-canvas');
   if (!video || !canvas) return;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  // Pixels brighter than LIGHT drop to fully transparent; darker than DARK stay
-  // opaque; in between fade linearly. Luminance is 0..255.
-  const LIGHT = 185, DARK = 110;
+  // Snow in the clip is a dark bluish color; the groomer body is dark red.
+  // Fade out any pixel whose RGB is close to the snow reference, by Euclidean
+  // color distance (keeps the red groomer and its tracks opaque while blue snow
+  // drops to transparent, regardless of overall brightness).
+  const SNOW_R = 95, SNOW_G = 125, SNOW_B = 170;
+  const NEAR = 60,  FAR  = 115;  // distance thresholds (0..441)
   function paint() {
     if (video.readyState >= 2 && video.videoWidth) {
-      // Draw video scaled into the small canvas (keeps per-pixel work cheap).
       const cw = canvas.width, ch = canvas.height;
       const vw = video.videoWidth, vh = video.videoHeight;
-      // object-fit: cover equivalent
       const scale = Math.max(cw / vw, ch / vh);
       const dw = vw * scale, dh = vh * scale;
       ctx.clearRect(0, 0, cw, ch);
@@ -1363,10 +1364,11 @@ loadAlerts();
       const img = ctx.getImageData(0, 0, cw, ch);
       const d = img.data;
       for (let i = 0; i < d.length; i += 4) {
-        const L = 0.3 * d[i] + 0.59 * d[i+1] + 0.11 * d[i+2];
-        if (L >= LIGHT)      d[i+3] = 0;
-        else if (L > DARK)   d[i+3] = Math.round(255 * (LIGHT - L) / (LIGHT - DARK));
-        // else keep existing alpha (fully opaque)
+        const dr = d[i] - SNOW_R, dg = d[i+1] - SNOW_G, db = d[i+2] - SNOW_B;
+        const dist = Math.sqrt(dr*dr + dg*dg + db*db);
+        if (dist <= NEAR)        d[i+3] = 0;
+        else if (dist < FAR)     d[i+3] = Math.round(255 * (dist - NEAR) / (FAR - NEAR));
+        // else keep existing alpha
       }
       ctx.putImageData(img, 0, 0);
     }
