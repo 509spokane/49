@@ -327,10 +327,9 @@ body {
   object-fit: cover;
   /* Groomer faces up in the source clip; pre-rotate so its forward = +x. */
   transform: rotate(90deg);
-  /* Keep most of the groomer fully opaque, only feathering the very edge so the
-     surrounding "snow" in the clip fades out without making the machine itself fuzzy. */
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 42%, rgba(0,0,0,0) 55%);
-          mask-image: radial-gradient(circle at 50% 50%, #000 42%, rgba(0,0,0,0) 55%);
+  /* Chroma-key the light snow to transparent via SVG filter: the groomer's own
+     silhouette becomes the mask, so there's no visible circle around it. */
+  filter: url(#groomer-chroma);
 }
 /* Current Weather image overlay */
 .wx-ov-inner { display:flex; justify-content:space-between; align-items:flex-start; padding:8px 12px; color:#fff; }
@@ -523,6 +522,24 @@ body {
       <img src="49header.png" alt="49° North" style="width:100%;display:block;" />
     </a>
     <!-- Snow-groomer driving the N in NORTH. JS drives it on every frame. -->
+    <!-- Chroma-key filter: alpha = 1 - (luminance), then sharpened so light snow
+         drops to 0 alpha and the dark groomer body stays fully opaque. -->
+    <svg width="0" height="0" style="position:absolute;" aria-hidden="true">
+      <defs>
+        <filter id="groomer-chroma" color-interpolation-filters="sRGB">
+          <!-- new alpha = (1 - luminance) * existing alpha, preserves transparent corners. -->
+          <feColorMatrix type="matrix" values="
+            1 0 0 0 0
+            0 1 0 0 0
+            0 0 1 0 0
+            -0.33 -0.34 -0.33 1 0" />
+          <!-- Sharpen: light pixels → fully transparent, mid-to-dark → opaque. -->
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="5" intercept="-1.6" />
+          </feComponentTransfer>
+        </filter>
+      </defs>
+    </svg>
     <div class="header-groomer-wrap">
       <video class="header-groomer-video" src="groomer.mp4"
              autoplay loop muted playsinline preload="auto"></video>
