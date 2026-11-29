@@ -11,7 +11,7 @@
   h1 { font-size: 18px; margin: 0 0 4px; }
   p { font-size: 13px; color: #94a3b8; margin: 0 0 14px; line-height: 1.4; }
   .stage { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
-  .preview { position: relative; background: #334155; border-radius: 8px; padding: 0; width: 320px; aspect-ratio: 504 / 820; overflow: hidden; }
+  .preview { position: relative; background: #334155; border-radius: 8px; width: 320px; aspect-ratio: 504 / 820; overflow: hidden; touch-action: none; }
   .preview.checker { background-image:
     linear-gradient(45deg, #475569 25%, transparent 25%),
     linear-gradient(-45deg, #475569 25%, transparent 25%),
@@ -20,10 +20,15 @@
     background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0; }
   .preview.header-bg { background: #e2e8f0 url('49header.png') center / cover no-repeat; }
   .preview video { display: none; }
-  .preview canvas { display: block; width: 100%; height: 100%; }
-  .overlay { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: difference; }
+  .preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .preview canvas.mask-overlay { pointer-events: auto; cursor: crosshair; opacity: 0.55; mix-blend-mode: screen; }
+  .preview.view-mask canvas.out { display: none; }
+  .preview.view-mask { background: #0b1220 !important; }
+  .preview.view-mask canvas.mask-overlay { opacity: 1; mix-blend-mode: normal; }
   .sides { display: flex; flex-direction: column; gap: 14px; flex: 1 1 320px; min-width: 300px; }
   .ctrls { background: #1e293b; border-radius: 8px; padding: 14px; }
+  .ctrls h2 { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: #94a3b8; margin: 0 0 10px; font-weight: 700; }
+  .ctrls + .ctrls { margin-top: 0; }
   .row { display: grid; grid-template-columns: 110px 1fr 54px; gap: 10px; align-items: center; margin-bottom: 10px; font-size: 13px; }
   .row:last-child { margin-bottom: 0; }
   .row label { color: #cbd5e1; font-weight: 600; }
@@ -33,32 +38,61 @@
   button { background: #2563eb; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
   button.secondary { background: #334155; }
   button.danger { background: #b91c1c; }
+  button.on { background: #22c55e; color: #000; }
   .code { background: #0b1220; border-radius: 6px; padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 12px; color: #cbd5e1; white-space: pre; overflow-x: auto; margin-top: 10px; }
-  .mode { display: flex; gap: 6px; margin-bottom: 10px; }
-  .mode button { font-size: 12px; padding: 6px 10px; }
-  .mode button.on { background: #22c55e; color: #000; }
-  .safe-marker { position: absolute; border: 1px dashed #22c55e; border-radius: 50%; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; opacity: 0.7; }
+  .legend { font-size: 12px; color: #94a3b8; margin-top: 8px; line-height: 1.4; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { font-size: 12px; padding: 6px 10px; }
 </style>
 </head>
 <body>
 <h1>Chroma tuner</h1>
-<p>Drag the sliders — the preview updates live. "Save" writes the values to this browser so the live site uses them on its next load; "Revert" clears them.</p>
+<p>Paint the always-opaque area directly on the groomer (green tint = painted = kept). Pixels outside your paint still go through the blueness chroma. Use the brush, or start from a default ellipse and tweak.</p>
 
 <div class="stage">
   <div>
-    <div class="mode">
+    <div class="seg" style="margin-bottom:10px;">
       <button id="bgTrans" class="on" type="button">Transparent bg</button>
       <button id="bgHeader" type="button">Header bg</button>
+      <button id="viewMask" type="button">Show mask only</button>
     </div>
     <div class="preview checker" id="preview">
       <video id="src" src="groomer.mp4" autoplay loop muted playsinline preload="auto"></video>
-      <canvas id="out" width="252" height="410"></canvas>
-      <div class="safe-marker" id="safeMarker"></div>
+      <canvas id="out" class="out" width="252" height="410"></canvas>
+      <canvas id="mask" class="mask-overlay" width="252" height="410"></canvas>
     </div>
   </div>
 
   <div class="sides">
     <div class="ctrls">
+      <h2>Brush</h2>
+      <div class="seg" style="margin-bottom:10px;">
+        <button id="toolPaint" class="on" type="button">Paint</button>
+        <button id="toolErase" type="button">Erase</button>
+      </div>
+      <div class="row">
+        <label>Brush size</label>
+        <input type="range" id="brush" min="4" max="80" step="1" value="26" />
+        <span class="val" id="brushV">26</span>
+      </div>
+      <div class="buttons">
+        <button id="fillEllipse" type="button" class="secondary">Fill from ellipse ↓</button>
+        <button id="clearMask" type="button" class="danger">Clear</button>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <label>Ellipse W</label>
+        <input type="range" id="sw" min="0" max="0.5" step="0.01" value="0.32" />
+        <span class="val" id="swV">0.32</span>
+      </div>
+      <div class="row">
+        <label>Ellipse H</label>
+        <input type="range" id="sh" min="0" max="0.6" step="0.01" value="0.46" />
+        <span class="val" id="shV">0.46</span>
+      </div>
+    </div>
+
+    <div class="ctrls">
+      <h2>Chroma</h2>
       <div class="row">
         <label>FADE_LO</label>
         <input type="range" id="lo" min="0" max="150" step="1" value="30" />
@@ -69,19 +103,15 @@
         <input type="range" id="hi" min="0" max="200" step="1" value="60" />
         <span class="val" id="hiV">60</span>
       </div>
-      <div class="row">
-        <label>Safe width</label>
-        <input type="range" id="sw" min="0" max="0.5" step="0.01" value="0.32" />
-        <span class="val" id="swV">0.32</span>
+      <div class="legend">
+        Snow = strong B&nbsp;−&nbsp;R. Between LO and HI it fades out; above HI it is fully transparent. Inside the painted mask, nothing is faded.
       </div>
-      <div class="row">
-        <label>Safe height</label>
-        <input type="range" id="sh" min="0" max="0.6" step="0.01" value="0.46" />
-        <span class="val" id="shV">0.46</span>
-      </div>
+    </div>
+
+    <div class="ctrls">
       <div class="buttons">
         <button id="save" type="button">Save to this browser</button>
-        <button id="revert" type="button" class="secondary">Revert</button>
+        <button id="revert" type="button" class="secondary">Revert to defaults</button>
       </div>
       <div class="code" id="code"></div>
     </div>
@@ -90,76 +120,137 @@
 
 <script>
 const video = document.getElementById('src');
-const canvas = document.getElementById('out');
-const ctx = canvas.getContext('2d', { willReadFrequently: true });
+const out = document.getElementById('out');
+const octx = out.getContext('2d', { willReadFrequently: true });
+const maskC = document.getElementById('mask');
+const mctx = maskC.getContext('2d', { willReadFrequently: true });
 const preview = document.getElementById('preview');
-const marker = document.getElementById('safeMarker');
 
 const lo = document.getElementById('lo');
 const hi = document.getElementById('hi');
 const sw = document.getElementById('sw');
 const sh = document.getElementById('sh');
-const loV = document.getElementById('loV');
-const hiV = document.getElementById('hiV');
-const swV = document.getElementById('swV');
-const shV = document.getElementById('shV');
+const brush = document.getElementById('brush');
+const loV = document.getElementById('loV'), hiV = document.getElementById('hiV');
+const swV = document.getElementById('swV'), shV = document.getElementById('shV');
+const brushV = document.getElementById('brushV');
 const code = document.getElementById('code');
 
-// Prefill from localStorage if present
-try {
-  const saved = JSON.parse(localStorage.getItem('groomerChroma') || 'null');
-  if (saved && typeof saved === 'object') {
-    if (typeof saved.lo === 'number') lo.value = saved.lo;
-    if (typeof saved.hi === 'number') hi.value = saved.hi;
-    if (typeof saved.sw === 'number') sw.value = saved.sw;
-    if (typeof saved.sh === 'number') sh.value = saved.sh;
-  }
-} catch (e) {}
+let maskData = null;  // Uint8ClampedArray alpha-only cache for fast lookup
+let tool = 'paint';
 
+// --- Mask storage helpers -------------------------------------------------
+function captureMaskData() {
+  maskData = mctx.getImageData(0, 0, maskC.width, maskC.height).data;
+}
+function paintBrush(mx, my, size, mode) {
+  mctx.globalCompositeOperation = mode === 'erase' ? 'destination-out' : 'source-over';
+  mctx.fillStyle = mode === 'erase' ? 'rgba(0,0,0,1)' : 'rgba(80, 220, 120, 1)';
+  mctx.beginPath();
+  mctx.arc(mx, my, size, 0, Math.PI * 2);
+  mctx.fill();
+  mctx.globalCompositeOperation = 'source-over';
+  captureMaskData();
+}
+function fillEllipse(a, b) {
+  mctx.clearRect(0, 0, maskC.width, maskC.height);
+  mctx.fillStyle = 'rgba(80, 220, 120, 1)';
+  mctx.beginPath();
+  mctx.ellipse(maskC.width/2, maskC.height/2, a, b, 0, 0, Math.PI*2);
+  mctx.fill();
+  captureMaskData();
+}
+function clearMask() {
+  mctx.clearRect(0, 0, maskC.width, maskC.height);
+  captureMaskData();
+}
+
+// --- Brush input ----------------------------------------------------------
+let drawing = false;
+function toCanvasCoords(e) {
+  const r = maskC.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * maskC.width;
+  const y = (e.clientY - r.top)  / r.height * maskC.height;
+  return { x, y };
+}
+function brushStroke(e) {
+  const { x, y } = toCanvasCoords(e);
+  // Brush slider is UI-space (px of the on-screen preview); convert to canvas px
+  const scale = maskC.width / maskC.getBoundingClientRect().width;
+  paintBrush(x, y, +brush.value * scale, tool);
+}
+maskC.addEventListener('pointerdown', (e) => {
+  drawing = true;
+  maskC.setPointerCapture(e.pointerId);
+  brushStroke(e);
+});
+maskC.addEventListener('pointermove', (e) => { if (drawing) brushStroke(e); });
+maskC.addEventListener('pointerup',   () => { drawing = false; });
+maskC.addEventListener('pointercancel', () => { drawing = false; });
+
+// --- Prefill from localStorage --------------------------------------------
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('groomerChroma') || 'null');
+    if (saved && typeof saved === 'object') {
+      if (typeof saved.lo === 'number') lo.value = saved.lo;
+      if (typeof saved.hi === 'number') hi.value = saved.hi;
+      if (typeof saved.sw === 'number') sw.value = saved.sw;
+      if (typeof saved.sh === 'number') sh.value = saved.sh;
+    }
+  } catch (e) {}
+  // Mask bitmap, if any
+  const dataUrl = localStorage.getItem('groomerMaskImg');
+  if (dataUrl) {
+    const img = new Image();
+    img.onload = () => {
+      mctx.clearRect(0, 0, maskC.width, maskC.height);
+      mctx.drawImage(img, 0, 0, maskC.width, maskC.height);
+      captureMaskData();
+    };
+    img.src = dataUrl;
+  } else {
+    // Default: fill ellipse at the current slider values
+    fillEllipse(maskC.width * +sw.value, maskC.height * +sh.value);
+  }
+}
+
+// --- Labels and code output ----------------------------------------------
 function updateLabels() {
   loV.textContent = lo.value;
   hiV.textContent = hi.value;
   swV.textContent = (+sw.value).toFixed(2);
   shV.textContent = (+sh.value).toFixed(2);
-  const sww = Math.round(+sw.value * 200);
-  const shh = Math.round(+sh.value * 200);
-  marker.style.width = sww + '%';
-  marker.style.height = shh + '%';
+  brushV.textContent = brush.value;
   code.textContent =
-    'const FADE_LO = ' + lo.value + ', FADE_HI = ' + hi.value + ';\n' +
-    'const SAFE_W_FRAC = ' + (+sw.value).toFixed(2) + ';\n' +
-    'const SAFE_H_FRAC = ' + (+sh.value).toFixed(2) + ';';
+    'FADE_LO = ' + lo.value + ', FADE_HI = ' + hi.value + '\n' +
+    'Mask: custom painted (saved as PNG in localStorage)';
 }
 
+// --- Per-frame render -----------------------------------------------------
 function process() {
   if (!video.videoWidth) return;
-  const cw = canvas.width, ch = canvas.height;
+  const cw = out.width, ch = out.height;
   const vw = video.videoWidth, vh = video.videoHeight;
   const scale = Math.max(cw / vw, ch / vh);
   const dw = vw * scale, dh = vh * scale;
-  ctx.clearRect(0, 0, cw, ch);
-  ctx.drawImage(video, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
-  const img = ctx.getImageData(0, 0, cw, ch);
+  octx.clearRect(0, 0, cw, ch);
+  octx.drawImage(video, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+  const img = octx.getImageData(0, 0, cw, ch);
   const d = img.data;
   const FADE_LO = +lo.value, FADE_HI = +hi.value;
-  const SAFE_W_FRAC = +sw.value, SAFE_H_FRAC = +sh.value;
-  const cx = cw / 2, cy = ch / 2;
-  const sa = cw * SAFE_W_FRAC, sb = ch * SAFE_H_FRAC;
-  for (let y = 0, i = 0; y < ch; y++) {
-    const ny = (y - cy) / sb;
-    const ny2 = ny * ny;
-    for (let x = 0; x < cw; x++, i += 4) {
-      const nx = (x - cx) / sa;
-      if (sa > 0 && sb > 0 && nx * nx + ny2 <= 1) continue;
-      const blueness = d[i+2] - d[i];
-      if (blueness >= FADE_HI)      d[i+3] = 0;
-      else if (blueness > FADE_LO)  d[i+3] = Math.round(255 * (FADE_HI - blueness) / (FADE_HI - FADE_LO));
-    }
+  const m = maskData;
+  for (let i = 0; i < d.length; i += 4) {
+    // Inside painted mask → leave fully opaque
+    if (m && m[i + 3] > 20) continue;
+    const blueness = d[i+2] - d[i];
+    if (blueness >= FADE_HI)      d[i+3] = 0;
+    else if (blueness > FADE_LO)  d[i+3] = Math.round(255 * (FADE_HI - blueness) / (FADE_HI - FADE_LO));
   }
-  ctx.putImageData(img, 0, 0);
+  octx.putImageData(img, 0, 0);
 }
 
-[lo, hi, sw, sh].forEach(el => el.addEventListener('input', updateLabels));
+[lo, hi, sw, sh, brush].forEach(el => el.addEventListener('input', updateLabels));
 
 if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
   const step = () => { process(); video.requestVideoFrameCallback(step); };
@@ -172,31 +263,59 @@ const kick = () => { const p = video.play(); if (p && p.catch) p.catch(() => {})
 video.addEventListener('loadeddata', kick);
 if (video.readyState >= 2) kick();
 
+// --- Buttons --------------------------------------------------------------
+document.getElementById('toolPaint').addEventListener('click', () => {
+  tool = 'paint';
+  document.getElementById('toolPaint').classList.add('on');
+  document.getElementById('toolErase').classList.remove('on');
+});
+document.getElementById('toolErase').addEventListener('click', () => {
+  tool = 'erase';
+  document.getElementById('toolErase').classList.add('on');
+  document.getElementById('toolPaint').classList.remove('on');
+});
+document.getElementById('fillEllipse').addEventListener('click', () => {
+  fillEllipse(maskC.width * +sw.value, maskC.height * +sh.value);
+});
+document.getElementById('clearMask').addEventListener('click', clearMask);
+
 document.getElementById('save').addEventListener('click', () => {
   localStorage.setItem('groomerChroma', JSON.stringify({
     lo: +lo.value, hi: +hi.value, sw: +sw.value, sh: +sh.value
   }));
-  alert('Saved. Refresh the main page to see these values in action.');
+  // Save mask as PNG dataURL — alpha channel is what matters.
+  localStorage.setItem('groomerMaskImg', maskC.toDataURL('image/png'));
+  alert('Saved. Refresh the main page to see these in action.');
 });
 document.getElementById('revert').addEventListener('click', () => {
   localStorage.removeItem('groomerChroma');
-  lo.value = 30; hi.value = 60; sw.value = 0.32; sh.value = 0.46;
+  localStorage.removeItem('groomerMaskImg');
+  lo.value = 30; hi.value = 60; sw.value = 0.32; sh.value = 0.46; brush.value = 26;
+  clearMask();
+  fillEllipse(maskC.width * +sw.value, maskC.height * +sh.value);
   updateLabels();
 });
 
 document.getElementById('bgTrans').addEventListener('click', () => {
-  preview.classList.remove('header-bg');
+  preview.classList.remove('header-bg', 'view-mask');
   preview.classList.add('checker');
   document.getElementById('bgTrans').classList.add('on');
   document.getElementById('bgHeader').classList.remove('on');
+  document.getElementById('viewMask').classList.remove('on');
 });
 document.getElementById('bgHeader').addEventListener('click', () => {
-  preview.classList.remove('checker');
+  preview.classList.remove('checker', 'view-mask');
   preview.classList.add('header-bg');
   document.getElementById('bgHeader').classList.add('on');
   document.getElementById('bgTrans').classList.remove('on');
+  document.getElementById('viewMask').classList.remove('on');
+});
+document.getElementById('viewMask').addEventListener('click', () => {
+  preview.classList.toggle('view-mask');
+  document.getElementById('viewMask').classList.toggle('on');
 });
 
+loadSettings();
 updateLabels();
 </script>
 </body>

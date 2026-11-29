@@ -1350,12 +1350,11 @@ loadAlerts();
   // Snow (and its shadows) are blue-dominant; the red groomer has R > B.
   // Score = B - R: positive = blueish (snow or snow-shadow), negative = reddish.
   let FADE_LO = 30, FADE_HI = 60;
-  // Inner safe ellipse — pixels inside this always stay fully opaque regardless
-  // of colour, so the whole groomer (plow + body + tracks) is never keyed out.
-  // Only the snow around it goes through chroma.
-  let SAFE_W_FRAC = 0.32;  // half-width as fraction of canvas
-  let SAFE_H_FRAC = 0.46;  // half-height as fraction of canvas (groomer is taller than wide)
-  // Per-browser overrides from groomer-tuner.html
+  // Default safe ellipse — used only if no custom mask has been painted in
+  // groomer-tuner.html. Pixels inside this are always fully opaque regardless
+  // of colour, so the groomer itself is never keyed out.
+  let SAFE_W_FRAC = 0.32, SAFE_H_FRAC = 0.46;
+  // Per-browser overrides from groomer-tuner.html (chroma thresholds + ellipse).
   try {
     const t = JSON.parse(localStorage.getItem('groomerChroma') || 'null');
     if (t && typeof t === 'object') {
@@ -1365,6 +1364,24 @@ loadAlerts();
       if (typeof t.sh === 'number') SAFE_H_FRAC = t.sh;
     }
   } catch (e) {}
+  // Custom painted mask — if present, overrides the ellipse pixel-for-pixel.
+  // Stored as a PNG data URL where opaque pixels mark the always-keep area.
+  let maskAlpha = null;  // Uint8ClampedArray, length = cw*ch (alpha channel only)
+  const maskUrl = (() => { try { return localStorage.getItem('groomerMaskImg'); } catch (e) { return null; } })();
+  if (maskUrl) {
+    const mImg = new Image();
+    mImg.onload = () => {
+      const mc = document.createElement('canvas');
+      mc.width = canvas.width; mc.height = canvas.height;
+      const mctx = mc.getContext('2d');
+      mctx.drawImage(mImg, 0, 0, mc.width, mc.height);
+      const d = mctx.getImageData(0, 0, mc.width, mc.height).data;
+      const a = new Uint8ClampedArray(mc.width * mc.height);
+      for (let i = 0, j = 0; j < a.length; i += 4, j++) a[j] = d[i + 3];
+      maskAlpha = a;
+    };
+    mImg.src = maskUrl;
+  }
   function processFrame() {
     if (!video.videoWidth) return;
     const cw = canvas.width, ch = canvas.height;
@@ -1375,19 +1392,29 @@ loadAlerts();
     ctx.drawImage(video, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
     const img = ctx.getImageData(0, 0, cw, ch);
     const d = img.data;
-    const cx = cw / 2, cy = ch / 2;
-    const sa = cw * SAFE_W_FRAC, sb = ch * SAFE_H_FRAC;
-    for (let y = 0, i = 0; y < ch; y++) {
-      const ny = (y - cy) / sb;
-      const ny2 = ny * ny;
-      for (let x = 0; x < cw; x++, i += 4) {
-        const nx = (x - cx) / sa;
-        // Inside the safe ellipse → leave fully opaque so the groomer
-        // (plow, body, tracks) is never keyed regardless of colour.
-        if (nx * nx + ny2 <= 1) continue;
-        const blueness = d[i+2] - d[i];  // B - R
+    if (maskAlpha && maskAlpha.length === cw * ch) {
+      // Custom painted safe mask: pixel is kept opaque wherever mask is set.
+      const m = maskAlpha;
+      for (let i = 0, j = 0; j < m.length; i += 4, j++) {
+        if (m[j] > 20) continue;
+        const blueness = d[i+2] - d[i];
         if (blueness >= FADE_HI)      d[i+3] = 0;
         else if (blueness > FADE_LO)  d[i+3] = Math.round(255 * (FADE_HI - blueness) / (FADE_HI - FADE_LO));
+      }
+    } else {
+      // Fallback: centred ellipse derived from SAFE_W_FRAC / SAFE_H_FRAC.
+      const cx = cw / 2, cy = ch / 2;
+      const sa = cw * SAFE_W_FRAC, sb = ch * SAFE_H_FRAC;
+      for (let y = 0, i = 0; y < ch; y++) {
+        const ny = (y - cy) / sb;
+        const ny2 = ny * ny;
+        for (let x = 0; x < cw; x++, i += 4) {
+          const nx = (x - cx) / sa;
+          if (nx * nx + ny2 <= 1) continue;
+          const blueness = d[i+2] - d[i];
+          if (blueness >= FADE_HI)      d[i+3] = 0;
+          else if (blueness > FADE_LO)  d[i+3] = Math.round(255 * (FADE_HI - blueness) / (FADE_HI - FADE_LO));
+        }
       }
     }
     ctx.putImageData(img, 0, 0);
