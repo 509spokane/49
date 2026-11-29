@@ -111,8 +111,12 @@
     <div class="ctrls">
       <div class="buttons">
         <button id="save" type="button">Save to this browser</button>
+        <button id="download" type="button" class="secondary">Download mask PNG</button>
         <button id="revert" type="button" class="secondary">Revert to defaults</button>
       </div>
+      <p style="font-size:12px;color:#94a3b8;margin:8px 0 0;line-height:1.4;">
+        <b>To bake it in for everyone:</b> click <b>Download mask PNG</b>, drop the file into the project folder as <code>groomer-mask.png</code>, and the next deploy ships it as the default.
+      </p>
       <div class="code" id="code"></div>
     </div>
   </div>
@@ -286,6 +290,14 @@ document.getElementById('save').addEventListener('click', () => {
   // Save mask as PNG dataURL — alpha channel is what matters.
   localStorage.setItem('groomerMaskImg', maskC.toDataURL('image/png'));
   alert('Saved. Refresh the main page to see these in action.');
+});
+document.getElementById('download').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = maskC.toDataURL('image/png');
+  a.download = 'groomer-mask.png';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 });
 document.getElementById('revert').addEventListener('click', () => {
   localStorage.removeItem('groomerChroma');
