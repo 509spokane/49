@@ -530,7 +530,7 @@ body {
     <div id="currentWeatherOverlay" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(to bottom,rgba(0,0,0,0.45) 0%,transparent 75%);pointer-events:none;">
       <div class="wx-ov-inner">
         <div>
-          <div class="wx-ov-lbl"><span style="opacity:0.8;">v1</span> Current Summit Weather</div>
+          <div class="wx-ov-lbl"><span style="opacity:0.8;">v2</span> Current Summit Weather</div>
           <div id="wxCondName" class="wx-ov-cond"></div>
           <div id="wxTempLarge" class="wx-ov-temp"></div>
         </div>
@@ -1347,9 +1347,10 @@ loadAlerts();
   const canvas = document.querySelector('.header-groomer-canvas');
   if (!video || !canvas) return;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  // Snow in the clip is a dark bluish color; the groomer body is dark red.
-  const SNOW_R = 95, SNOW_G = 125, SNOW_B = 170;
-  const NEAR = 60, FAR = 115;
+  // Snow (and its shadows) are blue-dominant; the red groomer has R > B.
+  // Score = B - R: positive = blueish (snow or snow-shadow), negative = reddish.
+  // Fade pixels where blueness is above FADE_LO, fully transparent above FADE_HI.
+  const FADE_LO = 18, FADE_HI = 45;
   function processFrame() {
     if (!video.videoWidth) return;
     const cw = canvas.width, ch = canvas.height;
@@ -1361,10 +1362,9 @@ loadAlerts();
     const img = ctx.getImageData(0, 0, cw, ch);
     const d = img.data;
     for (let i = 0; i < d.length; i += 4) {
-      const dr = d[i] - SNOW_R, dg = d[i+1] - SNOW_G, db = d[i+2] - SNOW_B;
-      const dist = Math.sqrt(dr*dr + dg*dg + db*db);
-      if (dist <= NEAR)      d[i+3] = 0;
-      else if (dist < FAR)   d[i+3] = Math.round(255 * (dist - NEAR) / (FAR - NEAR));
+      const blueness = d[i+2] - d[i];  // B - R
+      if (blueness >= FADE_HI)      d[i+3] = 0;
+      else if (blueness > FADE_LO)  d[i+3] = Math.round(255 * (FADE_HI - blueness) / (FADE_HI - FADE_LO));
     }
     ctx.putImageData(img, 0, 0);
   }
