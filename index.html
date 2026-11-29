@@ -55,9 +55,7 @@ body {
   box-sizing: border-box;
 }
 #statsOverlay .stats-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  display: block;
   margin-bottom: 3px;
 }
 .stats-table {
@@ -148,9 +146,7 @@ body {
   pointer-events: none;
 }
 .forecast-caption {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  display: block;
   font-weight: 700;
   font-size: 14px;
   letter-spacing: 0.08em;
@@ -162,6 +158,26 @@ body {
   text-transform: none;
   font-weight: normal;
   letter-spacing: normal;
+}
+/* Large section titles with the "As of ..." stamp stacked right-aligned below. */
+.sec-hdr {
+  display: block;
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #111;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.sec-asof {
+  display: block;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  margin-top: 2px;
 }
 .forecast-grid {
   display: flex;
@@ -349,11 +365,6 @@ body {
   .forecast-grid { gap: 3px; }
 }
 #forecastGrid { container-type: inline-size; }
-/* At Large/Larger text, put each "As of ..." on its own line under the section title */
-html.text-big #specialNotesHeader,
-html.text-big #statsOverlay .stats-header,
-html.text-big .forecast-caption:has(#noaaUpdated),
-html.text-big div:has(> #liftsAsOf) { flex-direction: column !important; align-items: flex-start !important; gap: 2px; }
 @container (max-width: 340px) {
   .fc-col { font-size: 11px; }
   .fc-col .snow-label { font-size: 9px; }
@@ -409,9 +420,9 @@ html.text-big div:has(> #liftsAsOf) { flex-direction: column !important; align-i
 
 <div id="secw-specialNotes" class="reserving">
   <div id="specialNotesSection" style="display:none;padding:6px 10px 7px;">
-    <div id="specialNotesHeader" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;">
-      <span style="font-weight:700;font-size:14px;letter-spacing:0.08em;text-transform:uppercase;color:#111;">Special Notes from 49°</span>
-      <span id="specialNotesAsOf" style="font-size:11px;font-weight:normal;letter-spacing:normal;text-transform:none;"></span>
+    <div id="specialNotesHeader" style="cursor:pointer;">
+      <span class="sec-hdr">Special Notes from 49°</span>
+      <span id="specialNotesAsOf" class="sec-asof"></span>
     </div>
     <div id="specialNotesBody" style="margin-top:3px;">
       <span id="specialNotesOverlayText" style="font-size:12px;color:#334155;line-height:1.5;"></span> <span onclick="document.getElementById('specialNotesHeader').click()" style="font-size:11px;color:#94a3b8;cursor:pointer;">(Click to hide/reopen)</span>
@@ -426,7 +437,7 @@ html.text-big div:has(> #liftsAsOf) { flex-direction: column !important; align-i
 
 <div id="secw-forecast">
 <!-- Forecast cards -->
-<div class="forecast-caption"><span><a href="#" id="noaaForecastLink" style="color:inherit;text-decoration:none;cursor:pointer;">NOAA Snow Forecast ⧉</a></span><span id="noaaUpdated"></span></div>
+<div class="forecast-caption"><a href="#" id="noaaForecastLink" class="sec-hdr" style="color:inherit;text-decoration:none;cursor:pointer;">NOAA Snow Forecast ⧉</a><span id="noaaUpdated" class="sec-asof"></span></div>
 <div class="forecast-grid reserving" id="forecastGrid"></div>
 </div>
 
@@ -442,9 +453,9 @@ html.text-big div:has(> #liftsAsOf) { flex-direction: column !important; align-i
 <div id="secw-lifts" class="reserving">
 <!-- Lift Status -->
 <div id="groomingSection" style="display:none;margin:0 10px 10px;">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-    <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" style="font-weight:700;font-size:14px;letter-spacing:0.08em;text-transform:uppercase;color:#111;text-decoration:none;">Lift Status ⧉</a>
-    <span id="liftsAsOf" style="font-size:11px;font-weight:normal;letter-spacing:normal;text-transform:none;"></span>
+  <div style="margin-bottom:6px;">
+    <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" class="sec-hdr" style="text-decoration:none;">Lift Status ⧉</a>
+    <span id="liftsAsOf" class="sec-asof"></span>
   </div>
   <div id="liftsGrid" style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:2px 12px;"><span style="font-size:12px;color:#94a3b8;">Loading...</span></div>
 </div>
@@ -776,8 +787,8 @@ async function loadStats() {
 
     statsOverlay.innerHTML = `
       <div class="stats-header">
-        <a href="https://www.ski49n.com/mountain-info/expanded-conditions" target="_blank" style="font-weight:700;font-size:14px;letter-spacing:0.08em;text-transform:uppercase;color:#111;text-decoration:none;">Latest Snowfall ⧉</a>
-        ${asOfHtml(formatUpdated(t.updated || ''))}
+        <a href="https://www.ski49n.com/mountain-info/expanded-conditions" target="_blank" class="sec-hdr" style="text-decoration:none;">Latest Snowfall ⧉</a>
+        <span class="sec-asof">${asOfHtml(formatUpdated(t.updated || ''))}</span>
       </div>
       <div class="stats-table">
         <div class="stats-row stat-labels">${stats.map(s => {
