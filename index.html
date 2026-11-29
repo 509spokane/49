@@ -327,10 +327,10 @@ body {
   object-fit: cover;
   /* Groomer faces up in the source clip; pre-rotate so its forward = +x. */
   transform: rotate(90deg);
-  /* Soft radial fade so the surrounding "snow" in the clip fades to transparent
-     and the groomer blends into the header art instead of sitting in a visible disc. */
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 22%, rgba(0,0,0,0) 60%);
-          mask-image: radial-gradient(circle at 50% 50%, #000 22%, rgba(0,0,0,0) 60%);
+  /* Keep most of the groomer fully opaque, only feathering the very edge so the
+     surrounding "snow" in the clip fades out without making the machine itself fuzzy. */
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 42%, rgba(0,0,0,0) 55%);
+          mask-image: radial-gradient(circle at 50% 50%, #000 42%, rgba(0,0,0,0) 55%);
 }
 /* Current Weather image overlay */
 .wx-ov-inner { display:flex; justify-content:space-between; align-items:flex-start; padding:8px 12px; color:#fff; }
