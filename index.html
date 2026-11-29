@@ -321,15 +321,13 @@ body {
   transform-origin: center center;
   will-change: transform;
 }
-.header-groomer-video {
+.header-groomer-source { display: none; }
+.header-groomer-canvas {
   display: block;
   width: 100%; height: 100%;
   object-fit: cover;
   /* Groomer faces up in the source clip; pre-rotate so its forward = +x. */
   transform: rotate(90deg);
-  /* Chroma-key the light snow to transparent via SVG filter: the groomer's own
-     silhouette becomes the mask, so there's no visible circle around it. */
-  filter: url(#groomer-chroma);
 }
 /* Current Weather image overlay */
 .wx-ov-inner { display:flex; justify-content:space-between; align-items:flex-start; padding:8px 12px; color:#fff; }
@@ -521,28 +519,13 @@ body {
     <a href="https://ski49n.com">
       <img src="49header.png" alt="49° North" style="width:100%;display:block;" />
     </a>
-    <!-- Snow-groomer driving the N in NORTH. JS drives it on every frame. -->
-    <!-- Chroma-key filter: alpha = 1 - (luminance), then sharpened so light snow
-         drops to 0 alpha and the dark groomer body stays fully opaque. -->
-    <svg width="0" height="0" style="position:absolute;" aria-hidden="true">
-      <defs>
-        <filter id="groomer-chroma" color-interpolation-filters="sRGB">
-          <!-- new alpha = (1 - luminance) * existing alpha, preserves transparent corners. -->
-          <feColorMatrix type="matrix" values="
-            1 0 0 0 0
-            0 1 0 0 0
-            0 0 1 0 0
-            -0.33 -0.34 -0.33 1 0" />
-          <!-- Sharpen: light pixels → fully transparent, mid-to-dark → opaque. -->
-          <feComponentTransfer>
-            <feFuncA type="linear" slope="5" intercept="-1.6" />
-          </feComponentTransfer>
-        </filter>
-      </defs>
-    </svg>
+    <!-- Snow-groomer driving the N in NORTH. JS drives motion + chroma-keys each
+         video frame onto a canvas so light snow pixels drop to transparent — works
+         on every browser, unlike SVG filters on HTML elements on iOS Safari. -->
     <div class="header-groomer-wrap">
-      <video class="header-groomer-video" src="groomer.mp4"
+      <video class="header-groomer-source" src="groomer.mp4"
              autoplay loop muted playsinline preload="auto"></video>
+      <canvas class="header-groomer-canvas" width="128" height="128"></canvas>
     </div>
     <div id="currentWeatherOverlay" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(to bottom,rgba(0,0,0,0.45) 0%,transparent 75%);pointer-events:none;">
       <div class="wx-ov-inner">
@@ -1356,6 +1339,43 @@ loadLifts().finally(clearReserve('secw-lifts'));
 loadForecast().finally(clearReserve('forecastGrid'));
 loadCurrentWeather();
 loadAlerts();
+
+// Snow-groomer: chroma-key each video frame onto a canvas so the snow drops to
+// transparent and only the groomer's silhouette shows.
+(function() {
+  const video = document.querySelector('.header-groomer-source');
+  const canvas = document.querySelector('.header-groomer-canvas');
+  if (!video || !canvas) return;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  // Pixels brighter than LIGHT drop to fully transparent; darker than DARK stay
+  // opaque; in between fade linearly. Luminance is 0..255.
+  const LIGHT = 185, DARK = 110;
+  function paint() {
+    if (video.readyState >= 2 && video.videoWidth) {
+      // Draw video scaled into the small canvas (keeps per-pixel work cheap).
+      const cw = canvas.width, ch = canvas.height;
+      const vw = video.videoWidth, vh = video.videoHeight;
+      // object-fit: cover equivalent
+      const scale = Math.max(cw / vw, ch / vh);
+      const dw = vw * scale, dh = vh * scale;
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.drawImage(video, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+      const img = ctx.getImageData(0, 0, cw, ch);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const L = 0.3 * d[i] + 0.59 * d[i+1] + 0.11 * d[i+2];
+        if (L >= LIGHT)      d[i+3] = 0;
+        else if (L > DARK)   d[i+3] = Math.round(255 * (LIGHT - L) / (LIGHT - DARK));
+        // else keep existing alpha (fully opaque)
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+    requestAnimationFrame(paint);
+  }
+  video.addEventListener('loadeddata', () => { paint(); });
+  // In case loadeddata already fired
+  if (video.readyState >= 2) paint();
+})();
 
 // Snow-groomer drive animation along the N in NORTH.
 (function() {
