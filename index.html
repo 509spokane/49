@@ -163,6 +163,23 @@ body {
   .lodge-ctrl-icon { transform: translate(-50%, -50%); }
 }
 #lodgeAnimationContainer.show-ctrls .lodge-ctrl-icon { opacity: 1; }
+/* In portrait fullscreen the image is rotated 90° CW, so the tap zones stack
+   vertically — back at the top maps to the viewer's left once they tilt the
+   phone CCW to watch. In landscape they stay in viewport left/center/right. */
+@media (orientation: portrait) {
+  #lodgeAnimationContainer.fullscreen > #lodgeTapBack {
+    top: 0 !important; left: 0 !important; right: 0 !important;
+    width: auto !important; height: 30% !important;
+  }
+  #lodgeAnimationContainer.fullscreen > #lodgeTapPause {
+    top: 30% !important; left: 0 !important; right: 0 !important;
+    width: auto !important; height: 40% !important;
+  }
+  #lodgeAnimationContainer.fullscreen > #lodgeTapFwd {
+    top: 70% !important; left: 0 !important; right: 0 !important;
+    width: auto !important; height: 30% !important;
+  }
+}
 
 /* Forecast detail popup highlights */
 #forecastDetailBody .fc-day { margin-bottom: 12px; }
