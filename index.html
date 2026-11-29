@@ -319,8 +319,10 @@ body {
   display: block;
   width: 100%; height: 100%;
   object-fit: cover;
-  /* Crop to a circle so the surrounding "snow" is hidden; only the groomer shows. */
-  clip-path: circle(42% at 50% 50%);
+  /* Soft radial fade so the surrounding "snow" in the clip fades to transparent
+     and the groomer blends into the header art instead of sitting in a visible disc. */
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 22%, rgba(0,0,0,0) 60%);
+          mask-image: radial-gradient(circle at 50% 50%, #000 22%, rgba(0,0,0,0) 60%);
 }
 /* The source clip has the groomer facing UP. animateMotion rotate="auto" aligns
    the element's +x axis with the path tangent, so we pre-rotate the video 90°
@@ -526,16 +528,16 @@ body {
     <svg class="header-groomer-svg" viewBox="0 0 1520 380" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <!-- Path of the N: bottom-left up, down the diagonal, up the right side -->
-        <path id="n-drive-path" d="M 650 300 L 650 80 L 880 300 L 880 80" fill="none"/>
+        <path id="n-drive-path" d="M 652 298 L 652 82 L 888 298 L 888 82" fill="none"/>
       </defs>
       <g>
         <!-- Alternate forward/back so the loop is seamless and the groomer
              just drives back the way it came. -->
-        <animateMotion dur="8s" repeatCount="indefinite" rotate="auto"
+        <animateMotion dur="20s" repeatCount="indefinite" rotate="auto"
                        keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear">
           <mpath href="#n-drive-path"/>
         </animateMotion>
-        <foreignObject x="-30" y="-30" width="60" height="60">
+        <foreignObject x="-50" y="-50" width="100" height="100">
           <video xmlns="http://www.w3.org/1999/xhtml" class="header-groomer-video"
                  src="groomer.mp4" autoplay loop muted playsinline></video>
         </foreignObject>
