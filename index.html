@@ -93,6 +93,13 @@ body {
 .stats-row.stat-values > div:last-child { border-right: none; }
 .stats-row.stat-values > div:first-child { border-radius: 0 0 0 6px; }
 .stats-row.stat-values > div:last-child  { border-radius: 0 0 6px 0; }
+/* Timelapse speed stepper */
+.tl-stepper { display: inline-flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; width: fit-content; }
+.tl-stepper button { background: #f1f5f9; border: none; width: 38px; height: 38px; font-size: 20px; font-weight: 700; color: #111; cursor: pointer; padding: 0; line-height: 1; touch-action: manipulation; }
+.tl-stepper button:active { background: #e2e8f0; }
+.tl-stepper button:disabled { color: #cbd5e1; cursor: not-allowed; background: #f8fafc; }
+.tl-stepper .tl-step-val { min-width: 54px; text-align: center; font-size: 15px; font-weight: 600; padding: 0 6px; color: #111; background: #fff; }
+
 /* Forecast detail popup highlights */
 #forecastDetailBody .fc-day { margin-bottom: 12px; }
 #forecastDetailBody .fc-day-name { font-weight: 700; font-size: 13px; color: #334155; margin-bottom: 2px; }
@@ -500,23 +507,33 @@ body {
     <div id="lodgeDailyCard" style="position:relative;background:#fff;color:#111;border-radius:12px;padding:20px 22px;font-size:16px;line-height:1.5;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,0.25);">
       <button id="lodgeDailyCloseButton" type="button" aria-label="Close" style="position:absolute;top:8px;right:10px;background:transparent;color:#334155;border:none;font-size:26px;line-height:1;padding:4px 8px;cursor:pointer;">×</button>
       <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:14px;">
-        <div style="font-size:17px;font-weight:700;">Make a time-lapse of</div>
-        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="recent24" value="recent24" style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">The last 24 hours</label>
-        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="recent48" value="recent48" checked style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">The last 48 hours</label>
-        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="daily" value="daily" style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">Multiple days</label>
+        <div style="font-size:17px;font-weight:700;">View a timelapse video of&hellip;</div>
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="recent24" value="recent24" style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">latest 24hrs</label>
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="recent48" value="recent48" checked style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">latest 48hrs</label>
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="daily" value="daily" style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">multiple days</label>
       </div>
       <div id="lodgeDailyToastText" style="text-align:center;font-size:14px;color:#334155;"></div>
       <div id="tlRecentOptions" style="display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;margin-top:16px;font-size:15px;">
-        <label for="recentDuration">Seconds per image</label>
-        <input type="number" id="recentDuration" min="0.2" max="5" step="0.05" value="0.3" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:15px;color:#111;background:#fff;width:84px;text-align:center;">
+        <label>Seconds per image</label>
+        <div class="tl-stepper" data-input="recentDuration">
+          <button type="button" class="tl-step-down" aria-label="Slower">&minus;</button>
+          <span class="tl-step-val">0.5s</span>
+          <button type="button" class="tl-step-up" aria-label="Faster">+</button>
+          <input type="hidden" id="recentDuration" value="0.5">
+        </div>
       </div>
       <div id="tlDailyOptions" style="display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;margin-top:16px;font-size:15px;">
         <label for="timelapseStartDate">Start date</label>
         <select id="timelapseStartDate" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:15px;color:#111;background:#fff;"></select>
         <label for="timelapseEndDate">End date</label>
         <select id="timelapseEndDate" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:15px;color:#111;background:#fff;"></select>
-        <label for="timelapseDuration">Seconds per image</label>
-        <input type="number" id="timelapseDuration" min="0.2" max="5" step="0.05" value="0.3" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:15px;color:#111;background:#fff;width:84px;text-align:center;">
+        <label>Seconds per image</label>
+        <div class="tl-stepper" data-input="timelapseDuration">
+          <button type="button" class="tl-step-down" aria-label="Slower">&minus;</button>
+          <span class="tl-step-val">0.5s</span>
+          <button type="button" class="tl-step-up" aria-label="Faster">+</button>
+          <input type="hidden" id="timelapseDuration" value="0.5">
+        </div>
       </div>
       <div id="lodgeDailyEstimate" style="text-align:center;margin-top:14px;font-size:13px;color:#64748b;"></div>
       <div style="display:flex;justify-content:center;margin-top:14px;">
@@ -1293,12 +1310,41 @@ if (savedFacebook !== null) document.getElementById('toggleFacebook').checked = 
 if (savedWebcams !== null) document.getElementById('toggleWebcams').checked = savedWebcams !== 'false';
 const savedSpecialNotes = localStorage.getItem('showSpecialNotes');
 if (savedSpecialNotes !== null) document.getElementById('toggleSpecialNotes').checked = savedSpecialNotes !== 'false';
-// Each timelapse type keeps its own speed
+// Each timelapse type keeps its own speed. Allowed seconds-per-image: 0.5…3 in 0.5 steps.
+const TL_SPEEDS = [0.5, 1, 1.5, 2, 2.5, 3];
 const DURATION_KEYS = { timelapseDuration: 'timelapseDuration', recentDuration: 'recentTimelapseDuration' };
-for (const [id, key] of Object.entries(DURATION_KEYS)) {
-  const saved = localStorage.getItem(key);
-  if (saved !== null) document.getElementById(id).value = saved;
+function snapTlSpeed(v) {
+  const n = parseFloat(v);
+  if (!isFinite(n)) return 0.5;
+  let best = TL_SPEEDS[0], bestDist = Math.abs(n - best);
+  for (const s of TL_SPEEDS) { const d = Math.abs(n - s); if (d < bestDist) { bestDist = d; best = s; } }
+  return best;
 }
+function setStepperValue(stepper, val) {
+  const input = stepper.querySelector('input');
+  const disp = stepper.querySelector('.tl-step-val');
+  const v = snapTlSpeed(val);
+  input.value = v;
+  disp.textContent = v + 's';
+  const i = TL_SPEEDS.indexOf(v);
+  stepper.querySelector('.tl-step-down').disabled = i <= 0;
+  stepper.querySelector('.tl-step-up').disabled = i >= TL_SPEEDS.length - 1;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+document.querySelectorAll('.tl-stepper').forEach(stepper => {
+  const input = stepper.querySelector('input');
+  const saved = localStorage.getItem(DURATION_KEYS[input.id]);
+  setStepperValue(stepper, saved !== null ? saved : input.value);
+  stepper.querySelector('.tl-step-down').addEventListener('click', () => {
+    const i = TL_SPEEDS.indexOf(snapTlSpeed(input.value));
+    if (i > 0) setStepperValue(stepper, TL_SPEEDS[i - 1]);
+  });
+  stepper.querySelector('.tl-step-up').addEventListener('click', () => {
+    const i = TL_SPEEDS.indexOf(snapTlSpeed(input.value));
+    if (i < TL_SPEEDS.length - 1) setStepperValue(stepper, TL_SPEEDS[i + 1]);
+  });
+});
 applySettings();
 
 document.getElementById('toggleConditions').addEventListener('change', applySettings);
@@ -1312,13 +1358,7 @@ document.getElementById('toggleWebcams').addEventListener('change', applySetting
 document.getElementById('toggleSpecialNotes').addEventListener('change', applySettings);
 for (const [id, key] of Object.entries(DURATION_KEYS)) {
   document.getElementById(id).addEventListener('change', (e) => {
-    const v = parseFloat(e.target.value);
-    if (isNaN(v) || v < 0.2 || v > 5) {
-      alert('Duration must be between 0.2 and 5 seconds.');
-      e.target.value = localStorage.getItem(key) || '0.25';
-      return;
-    }
-    localStorage.setItem(key, v);
+    localStorage.setItem(key, parseFloat(e.target.value));
   });
 }
 
@@ -1510,9 +1550,9 @@ function setTimelapseMode(mode) {
 function updateTimelapseText() {
   let text;
   if (_tlMode in MODE_HOURS) {
-    text = `This will play a time lapse of every image from the last ${MODE_HOURS[_tlMode]} hours, including nighttime.`;
+    text = `Every webcam image from the last ${MODE_HOURS[_tlMode]}hrs, including nighttime.`;
   } else {
-    text = 'This will play a time lapse, one image per day.';
+    text = 'One image per day across the selected dates.';
   }
   document.getElementById('lodgeDailyToastText').textContent = text;
 }
