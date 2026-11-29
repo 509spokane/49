@@ -568,7 +568,7 @@ body {
     <div id="currentWeatherOverlay" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(to bottom,rgba(0,0,0,0.45) 0%,transparent 75%);pointer-events:none;">
       <div class="wx-ov-inner">
         <div>
-          <div class="wx-ov-lbl"><span style="opacity:0.8;">v6</span> Current Summit Weather</div>
+          <div class="wx-ov-lbl"><span style="opacity:0.8;">v7</span> Current Summit Weather</div>
           <div id="wxCondName" class="wx-ov-cond"></div>
           <div id="wxTempLarge" class="wx-ov-temp"></div>
         </div>
@@ -1525,6 +1525,15 @@ loadAlerts();
   let currentAngle = null;  // smoothed heading (deg), null = initialise on first tick
   const ROT_SMOOTH = 0.10;  // 0..1 per-frame blend toward target heading
   const LOOKAHEAD_PX = 14;  // target the direction ~N px ahead so turns ease in
+  // Delay + drive-in: groomer hides for the first N seconds after the page
+  // loads, then drives in from off-screen-left to the first waypoint before
+  // the normal back-and-forth loop starts.
+  const APPEAR_DELAY_MS = 10000;
+  const ENTRY_MS = 2800;
+  wrap.style.opacity = '0';
+  wrap.style.transition = 'opacity 0.5s ease';
+  let startedAt = null;   // timestamp of first rAF tick
+  let loopStart  = null;  // timestamp when the normal loop begins
   function sampleAt(segs, total, dist) {
     const d = Math.max(0, Math.min(total, dist));
     let seg = segs[segs.length - 1];
@@ -1534,10 +1543,45 @@ loadAlerts();
     const u = (d - seg.start) / seg.len;
     return { x: seg.a.x + (seg.b.x - seg.a.x) * u, y: seg.a.y + (seg.b.y - seg.a.y) * u };
   }
+  function place(nowX, nowY, targetAngle, iw, ih) {
+    if (currentAngle === null) currentAngle = targetAngle;
+    let diff = targetAngle - currentAngle;
+    while (diff > 180)  diff -= 360;
+    while (diff < -180) diff += 360;
+    currentAngle += diff * ROT_SMOOTH;
+    const x = nowX * iw, y = nowY * ih;
+    const wW = wrap.offsetWidth, wH = wrap.offsetHeight;
+    wrap.style.transform = `translate(${x - wW/2}px, ${y - wH/2}px) rotate(${currentAngle}deg)`;
+  }
   function tick(ts) {
     const iw = img.clientWidth, ih = img.clientHeight;
     if (!iw) { requestAnimationFrame(tick); return; }
-    // Segment lengths in display pixels for the N-1 segments between the pts.
+    if (startedAt === null) startedAt = ts;
+    const elapsed = ts - startedAt;
+
+    // Phase 1: hold off-screen until the delay is up.
+    if (elapsed < APPEAR_DELAY_MS) { requestAnimationFrame(tick); return; }
+
+    // Phase 2: drive in from the left edge of the header image to pts[0].
+    const entryT = elapsed - APPEAR_DELAY_MS;
+    if (entryT < ENTRY_MS) {
+      if (wrap.style.opacity !== '1') wrap.style.opacity = '1';
+      const wW = wrap.offsetWidth;
+      const startX = -(wW / 2) / iw;  // one half-wrap off the left edge
+      const startY = pts[0].y;        // enter at the first waypoint's height
+      const u = entryT / ENTRY_MS;
+      const nowX = startX + (pts[0].x - startX) * u;
+      const nowY = startY + (pts[0].y - startY) * u;
+      const target = Math.atan2((pts[0].y - startY) * ih, (pts[0].x - startX) * iw) * 180 / Math.PI;
+      place(nowX, nowY, target, iw, ih);
+      requestAnimationFrame(tick);
+      return;
+    }
+
+    // Phase 3: normal back-and-forth loop along the painted path.
+    if (loopStart === null) loopStart = ts;
+    const loopTs = ts - loopStart;
+
     const segs = [];
     let total = 0;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -1551,7 +1595,7 @@ loadAlerts();
     const totalSrcPx = total * (1520 / iw);
     const oneWayMs = Math.max(7000, 25 * totalSrcPx);
     const LOOP_MS = oneWayMs * 2;
-    const t = (ts % LOOP_MS) / LOOP_MS;
+    const t = (loopTs % LOOP_MS) / LOOP_MS;
     const forward = t < 0.5;
     const u = forward ? t * 2 : (1 - t) * 2;
     const dist = u * total;
@@ -1559,16 +1603,8 @@ loadAlerts();
     // Target heading from a short look-ahead instead of the current segment —
     // this averages direction across a corner, so turns ease in smoothly.
     const ahead = sampleAt(segs, total, dist + (forward ? LOOKAHEAD_PX : -LOOKAHEAD_PX));
-    let targetAngle = Math.atan2((ahead.y - now.y) * ih, (ahead.x - now.x) * iw) * 180 / Math.PI;
-    // Smoothly interpolate currentAngle toward targetAngle via shortest arc.
-    if (currentAngle === null) currentAngle = targetAngle;
-    let diff = targetAngle - currentAngle;
-    while (diff > 180)  diff -= 360;
-    while (diff < -180) diff += 360;
-    currentAngle += diff * ROT_SMOOTH;
-    const x = now.x * iw, y = now.y * ih;
-    const wW = wrap.offsetWidth, wH = wrap.offsetHeight;
-    wrap.style.transform = `translate(${x - wW/2}px, ${y - wH/2}px) rotate(${currentAngle}deg)`;
+    const target = Math.atan2((ahead.y - now.y) * ih, (ahead.x - now.x) * iw) * 180 / Math.PI;
+    place(now.x, now.y, target, iw, ih);
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
