@@ -1346,15 +1346,14 @@ loadAlerts();
   if (!wrap) return;
   const img = wrap.parentElement.querySelector('img');
   if (!img) return;
-  // The four corners of the N, as fractions of the header image.
-  // Open groomer-calibrate.html to click new corners and save them locally.
-  const Nx1 = 652 / 1520, Nx2 = 888 / 1520;
-  const Ny1 = 82  / 380,  Ny2 = 298 / 380;
+  // The four corners of the N, as fractions of the header image (1520x380).
+  // Set by clicking in groomer-calibrate.html. The N leans slightly so the two
+  // verticals aren't perfectly vertical — the path uses the 4 points as-is.
   let pts = [
-    { x: Nx1, y: Ny2 },  // 0: bottom-left (start)
-    { x: Nx1, y: Ny1 },  // 1: top-left
-    { x: Nx2, y: Ny2 },  // 2: bottom-right
-    { x: Nx2, y: Ny1 }   // 3: top-right
+    { x: 651 / 1520, y: 326 / 380 },  // 0: bottom-left (start)
+    { x: 668 / 1520, y: 100 / 380 },  // 1: top-left
+    { x: 769 / 1520, y: 315 / 380 },  // 2: bottom-right
+    { x: 783 / 1520, y:  88 / 380 }   // 3: top-right
   ];
   try {
     const saved = JSON.parse(localStorage.getItem('groomerN') || 'null');
