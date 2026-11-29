@@ -14,17 +14,19 @@
   .dot { fill: #fbbf24; stroke: #000; stroke-width: 1.5; }
   .dot.active { fill: #22c55e; }
   .dot-label { font: 700 10px -apple-system, sans-serif; fill: #fff; text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: #000; stroke-width: 3; }
-  .path-line { stroke: #fbbf24; stroke-width: 3; fill: none; opacity: 0.8; }
+  .path-line { stroke: #fbbf24; stroke-width: 2.5; fill: none; opacity: 0.85; }
   .ctrls { max-width: 900px; margin: 14px auto 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   button { background: #2563eb; color: #fff; border: none; border-radius: 6px; padding: 9px 16px; font-size: 14px; font-weight: 600; cursor: pointer; }
   button.secondary { background: #334155; }
-  .result { margin-top: 14px; max-width: 900px; margin-left: auto; margin-right: auto; background: #1e293b; border-radius: 6px; padding: 12px; font-family: ui-monospace, monospace; font-size: 13px; white-space: pre; overflow-x: auto; }
+  button.danger { background: #b91c1c; }
+  .result { margin-top: 14px; max-width: 900px; margin-left: auto; margin-right: auto; background: #1e293b; border-radius: 6px; padding: 12px; font-family: ui-monospace, monospace; font-size: 12px; white-space: pre; overflow-x: auto; max-height: 300px; overflow-y: auto; }
   .step { font-weight: 700; color: #fbbf24; }
+  .count { color: #fbbf24; font-weight: 700; }
 </style>
 </head>
 <body>
-<h1>Calibrate the N path for the groomer</h1>
-<p>Click the <span class="step">four corners of the letter N</span> in this order: <b>1)</b> bottom-left, <b>2)</b> top-left, <b>3)</b> bottom-right, <b>4)</b> top-right. The yellow line is the path the groomer will drive. Click "Use these on the live site" to save and apply — the main page will pick it up on its next load.</p>
+<h1>Calibrate the groomer path</h1>
+<p>Click to add points, as many as you want. A yellow line connects them in order — this is exactly the path the groomer will drive (forward, then back). <b>Undo</b> drops the last point. When it looks right, click <b>Use these on the live site</b> to save; the main page picks them up on its next load.</p>
 
 <div class="frame" id="frame">
   <img id="hdr" src="49header.png" alt="49° North header" />
@@ -35,30 +37,31 @@
 </div>
 
 <div class="ctrls">
-  <button id="btnReset" type="button" class="secondary">Reset</button>
+  <button id="btnUndo" type="button" class="secondary">Undo last</button>
+  <button id="btnReset" type="button" class="danger">Clear all</button>
   <button id="btnSave" type="button">Use these on the live site</button>
   <button id="btnRevert" type="button" class="secondary">Revert to default</button>
   <span id="status" style="font-size:13px;color:#94a3b8;"></span>
 </div>
 
-<div class="result" id="result">(click four points to begin)</div>
+<div class="result" id="result">(click anywhere on the header to add your first point)</div>
 
 <script>
 const frame = document.getElementById('frame');
 const img = document.getElementById('hdr');
-const svg = document.getElementById('layer');
 const dotsG = document.getElementById('dots');
 const pathLine = document.getElementById('pathLine');
 const result = document.getElementById('result');
 const status = document.getElementById('status');
 
-const labels = ['1 bottom-left', '2 top-left', '3 bottom-right', '4 top-right'];
 let pts = [];  // each {x,y} in image fractions 0..1
 
 // Prefill from localStorage if present
 try {
-  const saved = JSON.parse(localStorage.getItem('groomerN') || 'null');
-  if (saved && saved.length === 4) { pts = saved; }
+  const saved = JSON.parse(localStorage.getItem('groomerPath') || 'null');
+  if (Array.isArray(saved) && saved.length >= 2 && saved.every(p => typeof p.x === 'number' && typeof p.y === 'number')) {
+    pts = saved;
+  }
 } catch (e) {}
 
 function render() {
@@ -67,49 +70,36 @@ function render() {
     const cx = p.x * 100, cy = p.y * 100;
     const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     c.setAttribute('cx', cx); c.setAttribute('cy', cy);
-    c.setAttribute('r', 1.2);
+    c.setAttribute('r', 1.0);
     c.setAttribute('class', 'dot' + (i === pts.length - 1 ? ' active' : ''));
     c.setAttribute('vector-effect', 'non-scaling-stroke');
     dotsG.appendChild(c);
     const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    t.setAttribute('x', cx); t.setAttribute('y', cy - 2.5);
+    t.setAttribute('x', cx); t.setAttribute('y', cy - 2.2);
     t.setAttribute('class', 'dot-label');
     t.textContent = i + 1;
     dotsG.appendChild(t);
   });
-  // Path order: 0 -> 1 -> 2 -> 3
   if (pts.length >= 2) {
     pathLine.setAttribute('points', pts.map(p => `${p.x*100},${p.y*100}`).join(' '));
   } else {
     pathLine.setAttribute('points', '');
   }
-  if (pts.length < 4) {
-    status.textContent = `Next click: ${labels[pts.length]}`;
-    result.textContent = '(click four points to begin)';
+  if (pts.length === 0) {
+    status.textContent = 'Click anywhere on the header to add your first point.';
+    result.textContent = '(click anywhere on the header to add your first point)';
   } else {
-    status.textContent = `4 points set — click "Use these on the live site" to apply.`;
-    const o = {
-      Nx1: pts[0].x.toFixed(4),
-      Nx2: pts[2].x.toFixed(4),
-      Ny1: pts[1].y.toFixed(4),
-      Ny2: pts[0].y.toFixed(4)
-    };
+    status.textContent = `${pts.length} point${pts.length === 1 ? '' : 's'} set. Keep clicking, or hit Save when done.`;
     result.textContent =
-      'Normalised fractions of the header image:\n' +
-      '  left vertical  x = ' + o.Nx1 + '\n' +
-      '  right vertical x = ' + o.Nx2 + '\n' +
-      '  top y          = ' + o.Ny1 + '\n' +
-      '  bottom y       = ' + o.Ny2 + '\n' +
-      '\nPixel coords on the 1520x380 source image:\n' +
-      '  ' + Math.round(pts[0].x*1520) + ', ' + Math.round(pts[0].y*380) + '\n' +
-      '  ' + Math.round(pts[1].x*1520) + ', ' + Math.round(pts[1].y*380) + '\n' +
-      '  ' + Math.round(pts[2].x*1520) + ', ' + Math.round(pts[2].y*380) + '\n' +
-      '  ' + Math.round(pts[3].x*1520) + ', ' + Math.round(pts[3].y*380);
+      'Points (fractions of the 1520x380 header):\n\n' +
+      pts.map((p, i) =>
+        `  ${String(i+1).padStart(3)}. ${p.x.toFixed(4)}, ${p.y.toFixed(4)}   ` +
+        `(px: ${Math.round(p.x*1520)}, ${Math.round(p.y*380)})`
+      ).join('\n');
   }
 }
 
 frame.addEventListener('click', (e) => {
-  if (pts.length >= 4) pts = [];
   const r = img.getBoundingClientRect();
   const x = (e.clientX - r.left) / r.width;
   const y = (e.clientY - r.top) / r.height;
@@ -118,13 +108,17 @@ frame.addEventListener('click', (e) => {
   render();
 });
 
+document.getElementById('btnUndo').addEventListener('click', () => { pts.pop(); render(); });
 document.getElementById('btnReset').addEventListener('click', () => { pts = []; render(); });
 document.getElementById('btnSave').addEventListener('click', () => {
-  if (pts.length !== 4) { alert('Click all four corners first.'); return; }
-  localStorage.setItem('groomerN', JSON.stringify(pts));
-  status.textContent = 'Saved! Open / refresh the main page to see it drive the new N.';
+  if (pts.length < 2) { alert('Click at least two points first.'); return; }
+  localStorage.setItem('groomerPath', JSON.stringify(pts));
+  // Clear the old 4-point-only key so it doesn't override the new one.
+  localStorage.removeItem('groomerN');
+  status.textContent = 'Saved! Open / refresh the main page to see it drive the new path.';
 });
 document.getElementById('btnRevert').addEventListener('click', () => {
+  localStorage.removeItem('groomerPath');
   localStorage.removeItem('groomerN');
   pts = [];
   render();

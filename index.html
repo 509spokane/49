@@ -1346,42 +1346,60 @@ loadAlerts();
   if (!wrap) return;
   const img = wrap.parentElement.querySelector('img');
   if (!img) return;
-  // The four corners of the N, as fractions of the header image (1520x380).
-  // Set by clicking in groomer-calibrate.html. The N leans slightly so the two
-  // verticals aren't perfectly vertical — the path uses the 4 points as-is.
+  // Waypoints for the groomer, as fractions of the header image (1520x380).
+  // Set by clicking in groomer-calibrate.html — any number of points, connected
+  // in order, driven forward and then back.
   let pts = [
-    { x: 651 / 1520, y: 326 / 380 },  // 0: bottom-left (start)
-    { x: 668 / 1520, y: 100 / 380 },  // 1: top-left
-    { x: 769 / 1520, y: 315 / 380 },  // 2: bottom-right
-    { x: 783 / 1520, y:  88 / 380 }   // 3: top-right
+    { x: 651 / 1520, y: 326 / 380 },  // N bottom-left
+    { x: 668 / 1520, y: 100 / 380 },  // N top-left
+    { x: 769 / 1520, y: 315 / 380 },  // N bottom-right
+    { x: 783 / 1520, y:  88 / 380 }   // N top-right
   ];
   try {
-    const saved = JSON.parse(localStorage.getItem('groomerN') || 'null');
-    if (saved && saved.length === 4 && saved.every(p => typeof p.x === 'number' && typeof p.y === 'number')) {
-      pts = saved;
+    const newer = JSON.parse(localStorage.getItem('groomerPath') || 'null');
+    if (Array.isArray(newer) && newer.length >= 2 && newer.every(p => typeof p.x === 'number' && typeof p.y === 'number')) {
+      pts = newer;
+    } else {
+      // Older 4-point-only key, kept for backward compat
+      const saved = JSON.parse(localStorage.getItem('groomerN') || 'null');
+      if (Array.isArray(saved) && saved.length === 4 && saved.every(p => typeof p.x === 'number' && typeof p.y === 'number')) {
+        pts = saved;
+      }
     }
   } catch (e) {}
-  // Segment lengths in display pixels depend on image size, so recompute each tick.
-  const DURATION_MS = 20000; // whole loop (forward trip + back trip)
+  // Scale the trip time with path length so longer paths don't fly by.
+  // ~250 ms per 1000 header-pixels of travel (the N is ~450 px, giving ~11s each way).
   function tick(ts) {
     const iw = img.clientWidth, ih = img.clientHeight;
     if (!iw) { requestAnimationFrame(tick); return; }
-    // Distances in display pixels for each of the 3 segments
-    const d01 = Math.hypot((pts[1].x-pts[0].x)*iw, (pts[1].y-pts[0].y)*ih);
-    const d12 = Math.hypot((pts[2].x-pts[1].x)*iw, (pts[2].y-pts[1].y)*ih);
-    const d23 = Math.hypot((pts[3].x-pts[2].x)*iw, (pts[3].y-pts[2].y)*ih);
-    const total = d01 + d12 + d23;
-    const t = (ts % DURATION_MS) / DURATION_MS;
-    // Forward 0->0.5, backward 0.5->1
+    // Segment lengths in display pixels for the N-1 segments between the pts.
+    const segs = [];
+    let total = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const dx = (pts[i+1].x - pts[i].x) * iw;
+      const dy = (pts[i+1].y - pts[i].y) * ih;
+      const len = Math.hypot(dx, dy) || 0.0001;
+      segs.push({ a: pts[i], b: pts[i+1], len, start: total });
+      total += len;
+    }
+    if (total < 1) { requestAnimationFrame(tick); return; }
+    // Forward + back loop. Pace the trip by total length so a longer path isn't a sprint.
+    // Convert display px back to source px to get a resolution-independent speed.
+    const totalSrcPx = total * (1520 / iw);
+    const oneWayMs = Math.max(7000, 25 * totalSrcPx);  // at least 7s each way
+    const LOOP_MS = oneWayMs * 2;
+    const t = (ts % LOOP_MS) / LOOP_MS;
     const u = t < 0.5 ? t * 2 : (1 - t) * 2;
     const dist = u * total;
-    let a, b, segU;
-    if (dist < d01)        { a = pts[0]; b = pts[1]; segU = dist / d01; }
-    else if (dist < d01 + d12) { a = pts[1]; b = pts[2]; segU = (dist - d01) / d12; }
-    else                   { a = pts[2]; b = pts[3]; segU = (dist - d01 - d12) / d23; }
-    const x = (a.x + (b.x - a.x) * segU) * iw;
-    const y = (a.y + (b.y - a.y) * segU) * ih;
-    const dx = (b.x - a.x) * iw, dy = (b.y - a.y) * ih;
+    // Find which segment we're on
+    let seg = segs[segs.length - 1];
+    for (let i = 0; i < segs.length; i++) {
+      if (dist <= segs[i].start + segs[i].len) { seg = segs[i]; break; }
+    }
+    const segU = (dist - seg.start) / seg.len;
+    const x = (seg.a.x + (seg.b.x - seg.a.x) * segU) * iw;
+    const y = (seg.a.y + (seg.b.y - seg.a.y) * segU) * ih;
+    const dx = (seg.b.x - seg.a.x) * iw, dy = (seg.b.y - seg.a.y) * ih;
     let angle = Math.atan2(dy, dx) * 180 / Math.PI;
     if (t >= 0.5) angle += 180;  // backward trip: groomer turns around
     const wW = wrap.offsetWidth, wH = wrap.offsetHeight;
