@@ -319,10 +319,13 @@ body {
   display: block;
   width: 100%; height: 100%;
   object-fit: cover;
-  /* Crop to a circle so the surrounding "snow" or background is hidden —
-     only the groomer itself shows. Tune the radius if the video needs it. */
-  clip-path: circle(45% at 50% 50%);
+  /* Crop to a circle so the surrounding "snow" is hidden; only the groomer shows. */
+  clip-path: circle(42% at 50% 50%);
 }
+/* The source clip has the groomer facing UP. animateMotion rotate="auto" aligns
+   the element's +x axis with the path tangent, so we pre-rotate the video 90°
+   (its "up" becomes +x) and the groomer ends up facing along the path. */
+.header-groomer-video { transform: rotate(90deg); }
 .header-groomer-emoji {
   font-size: 48px;
   line-height: 56px;
@@ -519,10 +522,7 @@ body {
     <a href="https://ski49n.com">
       <img src="49header.png" alt="49° North" style="width:100%;display:block;" />
     </a>
-    <!-- Snow-groomer driving the N in NORTH.
-         To swap the emoji placeholder for a real video, drop a file at
-         groomer.webm (ideally with a transparent or solid-color background)
-         and change .header-groomer-emoji -> .header-groomer-video below. -->
+    <!-- Snow-groomer driving the N in NORTH. -->
     <svg class="header-groomer-svg" viewBox="0 0 1520 380" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <!-- Path of the N: bottom-left up, down the diagonal, up the right side -->
@@ -536,12 +536,8 @@ body {
           <mpath href="#n-drive-path"/>
         </animateMotion>
         <foreignObject x="-30" y="-30" width="60" height="60">
-          <!-- Placeholder; replace with <video ...> when a groomer clip is dropped at groomer.webm -->
-          <div xmlns="http://www.w3.org/1999/xhtml" class="header-groomer-emoji">&#128667;</div>
-          <!--
           <video xmlns="http://www.w3.org/1999/xhtml" class="header-groomer-video"
-                 src="groomer.webm" autoplay loop muted playsinline></video>
-          -->
+                 src="groomer.mp4" autoplay loop muted playsinline></video>
         </foreignObject>
       </g>
     </svg>
