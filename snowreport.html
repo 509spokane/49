@@ -42,39 +42,72 @@
   /* Map */
   #map { width: 100%; height: 440px; background: #f1f5f9; }
 
-  /* Each resort is a 0-sized container pinned to the geo point. The circle
-     is absolutely positioned so its center lands exactly on the point; the
-     name label floats beside it (left or right). */
+  /* Each resort is a 0-sized container pinned to the geo point. A split
+     pill is absolutely positioned so its center lands exactly on the
+     point: left half = 24h new snow, right half = current base. The name
+     label floats beside it (left or right). */
   .snow-dot {
     position: relative;
     width: 0;
     height: 0;
     font-family: 'DM Sans', sans-serif;
-    pointer-events: none;  /* re-enabled on children below */
+    pointer-events: none;
   }
-  .snow-dot .sd-circle {
+  .snow-dot .sd-pill {
     position: absolute;
     left: 0; top: 0;
-    transform: translate(-50%, -50%);  /* center the circle on (0,0) */
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: #fff;
-    border: 2px solid #94a3b8;
-    color: #475569;
-    font-size: 11px;
-    font-weight: 700;
+    transform: translate(-50%, -50%);
     display: flex;
-    align-items: center;
-    justify-content: center;
+    background: #fff;
+    border: 1.5px solid #475569;
+    border-radius: 14px;
+    overflow: hidden;
     box-shadow: 0 1px 2px rgba(0,0,0,0.35);
     font-variant-numeric: tabular-nums;
     pointer-events: auto;
   }
+  .snow-dot .sd-half {
+    padding: 2px 8px 2px;
+    min-width: 30px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .snow-dot .sd-half + .sd-half { border-left: 1px solid #cbd5e1; }
+  .snow-dot .sd-key {
+    font-size: 7px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    margin-bottom: 1px;
+  }
+  .snow-dot .sd-val {
+    font-size: 12px;
+    font-weight: 700;
+    color: #1e293b;
+  }
+  /* New snow present: fill the left half blue */
+  .snow-dot.has-snow .sd-pill { border-color: #1d4ed8; }
+  .snow-dot.has-snow .sd-new  { background: #1d4ed8; }
+  .snow-dot.has-snow .sd-new .sd-key { color: #dbeafe; }
+  .snow-dot.has-snow .sd-new .sd-val { color: #fff; }
+  .snow-dot.has-snow .sd-pill .sd-half + .sd-half { border-left-color: #1d4ed8; }
+  /* Home resort: red theme (replaces blue) */
+  .snow-dot.is-home .sd-pill { border-color: #b91c1c; }
+  .snow-dot.is-home .sd-key  { color: #b91c1c; }
+  .snow-dot.is-home .sd-val  { color: #b91c1c; }
+  .snow-dot.is-home.has-snow .sd-new { background: #b91c1c; }
+  .snow-dot.is-home.has-snow .sd-new .sd-key { color: #fee2e2; }
+  .snow-dot.is-home.has-snow .sd-new .sd-val { color: #fff; }
+  .snow-dot.is-home .sd-pill .sd-half + .sd-half { border-left-color: #b91c1c; }
+
   .snow-dot .sd-label {
     position: absolute;
     top: 50%;
-    left: 20px;                         /* just outside the circle (half + gap) */
+    left: 44px;                         /* just outside the pill (half-width + gap) */
     transform: translateY(-50%);
     background: rgba(255,255,255,0.92);
     padding: 1px 5px;
@@ -89,11 +122,8 @@
   }
   .snow-dot.label-left .sd-label {
     left: auto;
-    right: 20px;
+    right: 44px;
   }
-  .snow-dot.has-snow .sd-circle { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
-  .snow-dot.is-home .sd-circle { border-color: #b91c1c; color: #b91c1c; }
-  .snow-dot.is-home.has-snow .sd-circle { background: #b91c1c; border-color: #b91c1c; color: #fff; }
   .snow-dot.is-home .sd-label { color: #b91c1c; }
 
   /* Popup */
@@ -256,8 +286,8 @@ function renderMap(resorts) {
 
   const markers = [];
   withCoords.forEach(r => {
-    const snowTxt = (r.snow24 == null || r.snow24 <= 0) ? '0' : String(r.snow24);
-    const baseTxt = (r.base   == null) ? '—' : (r.base   + '"');
+    const snowTxt = (r.snow24 == null || r.snow24 <= 0) ? '0"' : r.snow24 + '"';
+    const baseTxt = (r.base   == null || r.base   <= 0) ? '0"' : r.base   + '"';
     const hasSnow = r.snow24 != null && r.snow24 >= 1;
     const isHome = r.slug === HOME_SLUG;
     const side = pickSide(r);
@@ -268,12 +298,21 @@ function renderMap(resorts) {
     if (side === 'left') cls.push('label-left');
 
     const html =
-      '<div class="sd-circle">' + snowTxt + '</div>' +
+      '<div class="sd-pill">' +
+        '<div class="sd-half sd-new">' +
+          '<div class="sd-key">24H</div>' +
+          '<div class="sd-val">' + snowTxt + '</div>' +
+        '</div>' +
+        '<div class="sd-half sd-tot">' +
+          '<div class="sd-key">TOTAL</div>' +
+          '<div class="sd-val">' + baseTxt + '</div>' +
+        '</div>' +
+      '</div>' +
       '<div class="sd-label">' + r.name + '</div>';
     const icon = L.divIcon({
       className: cls.join(' '),
       html: html,
-      iconSize: null,
+      iconSize: [0, 0],
       iconAnchor: [0, 0]
     });
 
@@ -301,16 +340,16 @@ function renderMap(resorts) {
     const items = markers.map(m => {
       const el = m.getElement();
       if (!el) return null;
-      const circle = el.querySelector('.sd-circle');
-      const label  = el.querySelector('.sd-label');
+      const pill  = el.querySelector('.sd-pill');
+      const label = el.querySelector('.sd-label');
       if (label) label.style.display = '';   // reset so geometry is accurate
-      return { el, circle, label };
+      return { el, pill, label };
     }).filter(Boolean);
 
     // Snapshot rectangles after reset
     items.forEach(it => {
-      it.circleRect = it.circle ? it.circle.getBoundingClientRect() : null;
-      it.labelRect  = it.label  ? it.label.getBoundingClientRect()  : null;
+      it.pillRect  = it.pill  ? it.pill.getBoundingClientRect()  : null;
+      it.labelRect = it.label ? it.label.getBoundingClientRect() : null;
     });
 
     function overlap(a, b) {
@@ -318,7 +357,7 @@ function renderMap(resorts) {
       return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
     }
 
-    // Greedy: walk pairs; if label of b overlaps a's label OR a's circle,
+    // Greedy: walk pairs; if label of b overlaps a's label OR a's pill,
     // hide b's label. Priority is list order (closest to 49° first — worker
     // already sorts that way).
     for (let i = 0; i < items.length; i++) {
@@ -326,7 +365,7 @@ function renderMap(resorts) {
       for (let j = i + 1; j < items.length; j++) {
         const b = items[j];
         if (!b.label || b.label.style.display === 'none') continue;
-        const hit = overlap(b.labelRect, a.circleRect) ||
+        const hit = overlap(b.labelRect, a.pillRect) ||
                     (a.label && a.label.style.display !== 'none' && overlap(b.labelRect, a.labelRect));
         if (hit) {
           b.label.style.display = 'none';
