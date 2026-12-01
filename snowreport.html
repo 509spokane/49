@@ -230,6 +230,12 @@ function fmtInches(n) {
   return n + '"';
 }
 
+function prettyName(n) {
+  let s = String(n || '').replace(/(\d+)\s+Degrees\b/i, '$1°');
+  if (/ferguson/i.test(s)) s = 'Ferguson Ridge';
+  return s;
+}
+
 function fmtSnow(n) {
   if (n == null) return '<span class="snow-zero">—</span>';
   if (n <= 0)    return '<span class="snow-zero">0"</span>';
@@ -272,10 +278,6 @@ function renderMap(resorts) {
 
   const bounds = L.latLngBounds(withCoords.map(r => [r.lat, r.lng]));
 
-  // Render "49 Degrees North" as "49° North" (same for similar names)
-  function prettyName(n) {
-    return String(n || '').replace(/(\d+)\s+Degrees\b/i, '$1°');
-  }
 
   const markers = [];
   withCoords.forEach(r => {
@@ -309,9 +311,9 @@ function renderMap(resorts) {
       iconAnchor: [0, 0]
     });
 
-    const marker = L.marker([r.lat, r.lng], { icon, title: r.name }).addTo(map);
+    const marker = L.marker([r.lat, r.lng], { icon, title: prettyName(r.name) }).addTo(map);
     const popupHtml =
-      '<div class="p-name">' + r.name + '</div>' +
+      '<div class="p-name">' + prettyName(r.name) + '</div>' +
       '<div class="p-row"><span class="k">24h new</span><span class="v">' +
         (r.snow24 == null ? '—' : r.snow24 + '"') + '</span></div>' +
       '<div class="p-row"><span class="k">Base</span><span class="v">' + baseTxt + '</span></div>' +
@@ -395,7 +397,7 @@ function renderTable(resorts) {
     return (
       '<tr>' +
         '<td class="resort">' +
-          '<a href="' + r.url + '" target="_blank" rel="noopener">' + r.name + '</a>' +
+          '<a href="' + r.url + '" target="_blank" rel="noopener">' + prettyName(r.name) + '</a>' +
           (stateLbl ? '<span class="state">' + stateLbl + '</span>' : '') +
           '<div class="status-line">' + fmtStatus(r) + '</div>' +
         '</td>' +
