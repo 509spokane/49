@@ -39,6 +39,20 @@ async function handleRequest(request) {
     // Single-level dereference
     const D = v => (typeof v === 'number' && v >= 0 && v < P.length) ? P[v] : v
 
+    // 49° North coordinates (reference point for sorting by distance)
+    const REF_LAT = 48.2891, REF_LNG = -117.5709
+    function distMi(lat, lng) {
+      if (lat == null || lng == null) return null
+      const toRad = d => d * Math.PI / 180
+      const R = 3958.8  // Earth radius in miles
+      const dLat = toRad(lat - REF_LAT)
+      const dLng = toRad(lng - REF_LNG)
+      const a = Math.sin(dLat/2) ** 2 +
+                Math.cos(toRad(REF_LAT)) * Math.cos(toRad(lat)) *
+                Math.sin(dLng/2) ** 2
+      return Math.round(2 * R * Math.asin(Math.sqrt(a)))
+    }
+
     const results = []
     const seen = new Set()
     for (const v of P) {
@@ -70,10 +84,26 @@ async function handleRequest(request) {
         liftsTotal = D(rr.lifts_total)
       }
 
+      // coordinates: v.coordinates → { point: [lng, lat] }
+      let lat = null, lng = null
+      const coords = D(v.coordinates)
+      if (coords && typeof coords === 'object') {
+        const pt = D(coords.point)
+        if (Array.isArray(pt) && pt.length >= 2) {
+          const a = D(pt[0]), b = D(pt[1])
+          if (typeof a === 'number' && typeof b === 'number') {
+            lng = a; lat = b
+          }
+        }
+      }
+      const distance = distMi(lat, lng)
+
       results.push({
         name:   String(name),
         slug:   slug,
         state:  typeof D(v.state_code) === 'string' ? D(v.state_code) : null,
+        lat, lng,
+        distanceMi: distance,
         snow24: typeof snow24 === 'number' ? snow24 : null,
         base:   typeof base === 'number' ? base : null,
         obsTime: typeof obsTime === 'string' ? obsTime : null,
@@ -85,11 +115,11 @@ async function handleRequest(request) {
       })
     }
 
-    // Sort: highest 24h first, then by name
+    // Sort by distance from 49° North (closest first; unknowns at end)
     results.sort((a, b) => {
-      const sa = a.snow24 == null ? -1 : a.snow24
-      const sb = b.snow24 == null ? -1 : b.snow24
-      if (sa !== sb) return sb - sa
+      const da = a.distanceMi == null ? Infinity : a.distanceMi
+      const db = b.distanceMi == null ? Infinity : b.distanceMi
+      if (da !== db) return da - db
       return a.name.localeCompare(b.name)
     })
 

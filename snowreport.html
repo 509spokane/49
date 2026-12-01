@@ -113,16 +113,21 @@ function fmtSnow(n) {
 }
 
 function fmtStatus(r) {
-  if (!r.status) return '';
-  const s = r.status.toLowerCase();
-  let cls = '';
-  if (s.startsWith('open'))   cls = 'status-open';
-  else if (s.includes('closed')) cls = 'status-closed';
-  let line = '<span class="' + cls + '">' + r.status + '</span>';
-  if (r.liftsOpen != null && r.liftsTotal) {
-    line += ' · ' + r.liftsOpen + '/' + r.liftsTotal + ' lifts';
+  const bits = [];
+  if (r.distanceMi != null) {
+    bits.push('<span style="color:#94a3b8;">' + (r.distanceMi === 0 ? 'local' : r.distanceMi + ' mi') + '</span>');
   }
-  return line;
+  if (r.status) {
+    const s = r.status.toLowerCase();
+    let cls = '';
+    if (s.startsWith('open'))   cls = 'status-open';
+    else if (s.includes('closed')) cls = 'status-closed';
+    bits.push('<span class="' + cls + '">' + r.status + '</span>');
+  }
+  if (r.liftsOpen != null && r.liftsTotal) {
+    bits.push(r.liftsOpen + '/' + r.liftsTotal + ' lifts');
+  }
+  return bits.join(' · ');
 }
 
 function fmtUpdated(r) {
