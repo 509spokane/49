@@ -41,25 +41,58 @@
 
   /* Map */
   #map { width: 100%; height: 440px; background: #f1f5f9; }
-  .snow-marker {
-    background: rgba(255,255,255,0.95);
-    border: 1px solid #334155;
-    border-radius: 6px;
-    padding: 2px 6px;
+
+  /* Each resort shows as a small circle (the dot) with the 24h snow number
+     inside, plus a little name label beside it. */
+  .snow-dot {
+    display: flex;
+    align-items: center;
     font-family: 'DM Sans', sans-serif;
-    font-weight: 600;
-    text-align: center;
-    line-height: 1.1;
-    white-space: nowrap;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.25);
-    transform: translate(-50%, -50%);  /* center on the geo point */
+    transform: translate(-50%, -50%);  /* center the dot on the geo point */
   }
-  .snow-marker .sm-name { font-size: 10px; font-weight: 700; color: #111; letter-spacing: 0.02em; }
-  .snow-marker .sm-nums { font-size: 11px; color: #334155; margin-top: 1px; font-variant-numeric: tabular-nums; }
-  .snow-marker .sm-24h { color: #1d4ed8; font-weight: 700; }
-  .snow-marker.has-snow { border-color: #1d4ed8; background: #eff6ff; }
-  .snow-marker.is-home { border-color: #b91c1c; background: #fef2f2; }
-  .snow-marker.is-home .sm-name { color: #b91c1c; }
+  .snow-dot .sd-circle {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid #94a3b8;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.35);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+  .snow-dot .sd-label {
+    margin-left: 5px;
+    background: rgba(255,255,255,0.92);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #1e293b;
+    white-space: nowrap;
+    box-shadow: 0 1px 1px rgba(0,0,0,0.15);
+    letter-spacing: 0.02em;
+  }
+  .snow-dot.label-left { flex-direction: row-reverse; }
+  .snow-dot.label-left .sd-label { margin-left: 0; margin-right: 5px; }
+  .snow-dot.has-snow .sd-circle { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+  .snow-dot.is-home .sd-circle { border-color: #b91c1c; color: #b91c1c; }
+  .snow-dot.is-home.has-snow .sd-circle { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+  .snow-dot.is-home .sd-label { color: #b91c1c; }
+
+  /* Popup */
+  .leaflet-popup-content { margin: 8px 12px; font-family: 'DM Sans', sans-serif; font-size: 13px; }
+  .leaflet-popup-content .p-name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .leaflet-popup-content .p-row { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+  .leaflet-popup-content .p-row .k { color: #64748b; font-size: 12px; }
+  .leaflet-popup-content .p-row .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .leaflet-popup-content .p-link { margin-top: 6px; font-size: 12px; }
+  .leaflet-popup-content .p-link a { color: #2563eb; text-decoration: none; }
 
   /* Table card below */
   .card-body { padding: 8px 12px; }
@@ -195,27 +228,98 @@ function renderMap(resorts) {
 
   const bounds = L.latLngBounds(withCoords.map(r => [r.lat, r.lng]));
 
+  // Decide label side based on each resort's lng relative to its nearest neighbor
+  // (so two nearby resorts end up with labels on opposite sides).
+  function pickSide(r) {
+    let nearest = null, minD = Infinity;
+    for (const other of withCoords) {
+      if (other.slug === r.slug) continue;
+      const dx = other.lng - r.lng, dy = other.lat - r.lat;
+      const d2 = dx*dx + dy*dy;
+      if (d2 < minD) { minD = d2; nearest = other; }
+    }
+    if (!nearest) return 'right';
+    // If nearest neighbor is to the right, put my label on the left (and vice versa).
+    return (nearest.lng > r.lng) ? 'left' : 'right';
+  }
+
+  const markers = [];
   withCoords.forEach(r => {
-    const snowTxt = (r.snow24 == null || r.snow24 <= 0) ? '0"' : r.snow24 + '"';
-    const baseTxt = (r.base   == null || r.base   <= 0) ? '0"' : r.base   + '"';
+    const snowTxt = (r.snow24 == null || r.snow24 <= 0) ? '0' : String(r.snow24);
+    const baseTxt = (r.base   == null) ? '—' : (r.base   + '"');
     const hasSnow = r.snow24 != null && r.snow24 >= 1;
     const isHome = r.slug === HOME_SLUG;
-    const cls = ['snow-marker'];
+    const side = pickSide(r);
+
+    const cls = ['snow-dot'];
     if (hasSnow) cls.push('has-snow');
     if (isHome)  cls.push('is-home');
+    if (side === 'left') cls.push('label-left');
+
     const html =
-      '<div class="sm-name">' + r.name + '</div>' +
-      '<div class="sm-nums"><span class="sm-24h">' + snowTxt + '</span> / ' + baseTxt + '</div>';
+      '<div class="sd-circle">' + snowTxt + '</div>' +
+      '<div class="sd-label">' + r.name + '</div>';
     const icon = L.divIcon({
       className: cls.join(' '),
       html: html,
       iconSize: null,
       iconAnchor: [0, 0]
     });
-    L.marker([r.lat, r.lng], { icon, title: r.name }).addTo(map);
+
+    const marker = L.marker([r.lat, r.lng], { icon, title: r.name }).addTo(map);
+    const popupHtml =
+      '<div class="p-name">' + r.name + '</div>' +
+      '<div class="p-row"><span class="k">24h new</span><span class="v">' +
+        (r.snow24 == null ? '—' : r.snow24 + '"') + '</span></div>' +
+      '<div class="p-row"><span class="k">Base</span><span class="v">' + baseTxt + '</span></div>' +
+      (r.status ? '<div class="p-row"><span class="k">Status</span><span class="v">' + r.status + '</span></div>' : '') +
+      (r.liftsOpen != null && r.liftsTotal
+        ? '<div class="p-row"><span class="k">Lifts</span><span class="v">' + r.liftsOpen + ' / ' + r.liftsTotal + '</span></div>'
+        : '') +
+      (r.updated ? '<div class="p-row"><span class="k">Updated</span><span class="v">' + r.updated + '</span></div>' : '') +
+      '<div class="p-link"><a href="' + r.url + '" target="_blank" rel="noopener">View on OpenSnow &rarr;</a></div>';
+    marker.bindPopup(popupHtml);
+    markers.push(marker);
   });
 
   map.fitBounds(bounds, { padding: [40, 40] });
+
+  // After render / on zoom, hide any name labels whose bounding boxes overlap
+  // another marker's label or circle. The dots themselves are always visible.
+  function resolveOverlaps() {
+    const items = markers.map(m => {
+      const el = m.getElement();
+      if (!el) return null;
+      const label = el.querySelector('.sd-label');
+      if (label) label.style.display = '';  // reset each time
+      return { el, label, rect: null };
+    }).filter(Boolean);
+    // Compute rects AFTER resetting display
+    items.forEach(it => { it.rect = it.el.getBoundingClientRect(); });
+
+    function overlap(a, b) {
+      return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
+    }
+
+    // Greedy: for each pair whose combined box overlaps, hide the lower-priority
+    // label. Priority: home resort first, then has-snow, then order in list.
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        const a = items[i], b = items[j];
+        if (!a.label || !b.label) continue;
+        if (a.label.style.display === 'none' || b.label.style.display === 'none') continue;
+        if (overlap(a.rect, b.rect)) {
+          // Hide whichever has lower priority (further down the list)
+          b.label.style.display = 'none';
+          // Recompute b's rect without its label so remaining checks are accurate
+          b.rect = b.el.getBoundingClientRect();
+        }
+      }
+    }
+  }
+
+  map.on('zoomend moveend', resolveOverlaps);
+  setTimeout(resolveOverlaps, 50);  // initial pass after fitBounds
 }
 
 function renderTable(resorts) {
