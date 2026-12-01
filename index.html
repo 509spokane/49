@@ -577,7 +577,8 @@ body {
       </div>
     </div>
   </div>
-  <a href="opening-days.html" style="display:block;text-align:center;padding:7px 10px;font-size:14px;font-weight:600;color:#334155;text-decoration:none;background:#f1f5f9;border-bottom:1px solid #e2e8f0;line-height:1.35;">Click here to see<br>when opening day has been in the past</a>
+  <a id="linkOpeningDays" href="opening-days.html" style="display:block;text-align:center;padding:7px 10px;font-size:14px;font-weight:600;color:#334155;text-decoration:none;background:#f1f5f9;border-bottom:1px solid #e2e8f0;line-height:1.35;">See when opening day has been in the past</a>
+  <a id="linkSnowReport" href="snowreport.html" style="display:block;text-align:center;padding:7px 10px;font-size:14px;font-weight:600;color:#334155;text-decoration:none;background:#f1f5f9;border-bottom:1px solid #e2e8f0;line-height:1.35;">View snow levels across the Northwest</a>
   <div id="alertsSection" style="display:none;margin-top:6px;"></div>
 </div>
 
@@ -727,6 +728,20 @@ body {
     <label for="toggleAlerts">Weather Alerts (when active)</label>
     <label class="toggle-switch">
       <input type="checkbox" id="toggleAlerts" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div class="settings-row" style="order:-1;">
+    <label for="toggleLinkOpeningDays">Link: Opening day history</label>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleLinkOpeningDays" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div class="settings-row" style="order:-1;">
+    <label for="toggleLinkSnowReport">Link: Northwest snow levels</label>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleLinkSnowReport" checked>
       <span class="toggle-slider"></span>
     </label>
   </div>
@@ -1629,6 +1644,12 @@ function applySettings() {
   const showFacebook = document.getElementById('toggleFacebook').checked;
   const showWebcams = document.getElementById('toggleWebcams').checked;
   const showSpecialNotes = document.getElementById('toggleSpecialNotes').checked;
+  const showLinkOpeningDays = document.getElementById('toggleLinkOpeningDays').checked;
+  const showLinkSnowReport = document.getElementById('toggleLinkSnowReport').checked;
+  document.getElementById('linkOpeningDays').style.display = showLinkOpeningDays ? 'block' : 'none';
+  document.getElementById('linkSnowReport').style.display = showLinkSnowReport ? 'block' : 'none';
+  localStorage.setItem('showLinkOpeningDays', showLinkOpeningDays);
+  localStorage.setItem('showLinkSnowReport', showLinkSnowReport);
   const notesEl = document.getElementById('specialNotesSection');
   notesEl.style.display = (showSpecialNotes && notesEl.dataset.loaded) ? '' : 'none';
   if (showSpecialNotes && notesEl.dataset.loaded) {
@@ -1682,6 +1703,10 @@ if (savedFacebook !== null) document.getElementById('toggleFacebook').checked = 
 if (savedWebcams !== null) document.getElementById('toggleWebcams').checked = savedWebcams !== 'false';
 const savedSpecialNotes = localStorage.getItem('showSpecialNotes');
 if (savedSpecialNotes !== null) document.getElementById('toggleSpecialNotes').checked = savedSpecialNotes !== 'false';
+const savedLinkOpeningDays = localStorage.getItem('showLinkOpeningDays');
+if (savedLinkOpeningDays !== null) document.getElementById('toggleLinkOpeningDays').checked = savedLinkOpeningDays !== 'false';
+const savedLinkSnowReport = localStorage.getItem('showLinkSnowReport');
+if (savedLinkSnowReport !== null) document.getElementById('toggleLinkSnowReport').checked = savedLinkSnowReport !== 'false';
 // Each timelapse type keeps its own speed. Allowed seconds-per-image: 0.5…3 in 0.5 steps.
 const TL_SPEEDS = [0.5, 1, 1.5, 2, 2.5, 3];
 const DURATION_KEYS = { timelapseDuration: 'timelapseDuration', recentDuration: 'recentTimelapseDuration' };
@@ -1728,6 +1753,8 @@ document.getElementById('toggleAlerts').addEventListener('change', applySettings
 document.getElementById('toggleFacebook').addEventListener('change', applySettings);
 document.getElementById('toggleWebcams').addEventListener('change', applySettings);
 document.getElementById('toggleSpecialNotes').addEventListener('change', applySettings);
+document.getElementById('toggleLinkOpeningDays').addEventListener('change', applySettings);
+document.getElementById('toggleLinkSnowReport').addEventListener('change', applySettings);
 for (const [id, key] of Object.entries(DURATION_KEYS)) {
   document.getElementById(id).addEventListener('change', (e) => {
     localStorage.setItem(key, parseFloat(e.target.value));
