@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Regional Snow Report — Inland Northwest</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -32,10 +34,35 @@
   .card {
     background: #fff;
     border-radius: 8px;
-    padding: 10px 12px;
     box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    overflow: hidden;
+    margin-bottom: 14px;
   }
 
+  /* Map */
+  #map { width: 100%; height: 440px; background: #f1f5f9; }
+  .snow-marker {
+    background: rgba(255,255,255,0.95);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.1;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+    transform: translate(-50%, -50%);  /* center on the geo point */
+  }
+  .snow-marker .sm-name { font-size: 10px; font-weight: 700; color: #111; letter-spacing: 0.02em; }
+  .snow-marker .sm-nums { font-size: 11px; color: #334155; margin-top: 1px; font-variant-numeric: tabular-nums; }
+  .snow-marker .sm-24h { color: #1d4ed8; font-weight: 700; }
+  .snow-marker.has-snow { border-color: #1d4ed8; background: #eff6ff; }
+  .snow-marker.is-home { border-color: #b91c1c; background: #fef2f2; }
+  .snow-marker.is-home .sm-name { color: #b91c1c; }
+
+  /* Table card below */
+  .card-body { padding: 8px 12px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   thead th {
     text-align: left;
@@ -63,6 +90,14 @@
   .status-closed { color: #dc2626; }
   .loading, .error { text-align: center; padding: 30px 10px; color: #64748b; font-size: 14px; }
   .error { color: #b91c1c; }
+  .section-head {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+    padding: 10px 12px 2px;
+  }
   .foot {
     font-size: 11px;
     color: #64748b;
@@ -74,11 +109,12 @@
 
   @media (max-width: 420px) {
     body { padding: 10px; }
-    .card { padding: 8px 10px; }
+    .card-body { padding: 6px 10px; }
     table { font-size: 13px; }
     thead th { font-size: 10px; padding: 5px 3px; }
     tbody td { padding: 7px 3px; }
     .snow-big { font-size: 16px; }
+    #map { height: 380px; }
   }
 </style>
 </head>
@@ -87,23 +123,35 @@
   <a class="back" href="./">&larr; Back to 49° conditions</a>
   <header>
     <h1>Regional Snow — Inland NW</h1>
-    <div class="sub">24-hour new snow across nearby ski areas, via <a href="https://opensnow.com/explore/regions/inlandnorthwest/snow-report" target="_blank" rel="noopener">OpenSnow</a>.</div>
+    <div class="sub">24-hour new snow / current base at nearby ski areas, via <a href="https://opensnow.com/explore/regions/inlandnorthwest/snow-report" target="_blank" rel="noopener">OpenSnow</a>.</div>
   </header>
 
   <div class="card">
-    <div id="content" class="loading">Loading…</div>
+    <div id="map"></div>
+  </div>
+
+  <div class="card">
+    <div class="section-head">Details</div>
+    <div class="card-body"><div id="content" class="loading">Loading…</div></div>
   </div>
 
   <div class="foot">
     Data from OpenSnow's Inland Northwest page.
-    OpenSnow's "Last 24 Hours" is their best observation per resort
-    (resort report when available, otherwise nearby SNOTEL stations).
+    Each marker shows <b>24h new snow</b> on top, <b>current base</b> below.
   </div>
 </div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 // Change this to wherever you deploy the worker.
 const WORKER_URL = 'https://regional-snow.todd-0ce.workers.dev';
+const HOME_SLUG = '49degreesnorth';
+
+function fmtInches(n) {
+  if (n == null) return '—';
+  return n + '"';
+}
 
 function fmtSnow(n) {
   if (n == null) return '<span class="snow-zero">—</span>';
@@ -131,8 +179,76 @@ function fmtStatus(r) {
 }
 
 function fmtUpdated(r) {
-  // Prefer the resort's own report time, then the observation time.
   return r.updated || r.obsTime || '';
+}
+
+function renderMap(resorts) {
+  const withCoords = resorts.filter(r => r.lat != null && r.lng != null);
+  if (!withCoords.length) return;
+
+  const map = L.map('map', { zoomControl: true, attributionControl: true });
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 18
+  }).addTo(map);
+
+  const bounds = L.latLngBounds(withCoords.map(r => [r.lat, r.lng]));
+
+  withCoords.forEach(r => {
+    const snowTxt = (r.snow24 == null || r.snow24 <= 0) ? '0"' : r.snow24 + '"';
+    const baseTxt = (r.base   == null || r.base   <= 0) ? '0"' : r.base   + '"';
+    const hasSnow = r.snow24 != null && r.snow24 >= 1;
+    const isHome = r.slug === HOME_SLUG;
+    const cls = ['snow-marker'];
+    if (hasSnow) cls.push('has-snow');
+    if (isHome)  cls.push('is-home');
+    const html =
+      '<div class="sm-name">' + r.name + '</div>' +
+      '<div class="sm-nums"><span class="sm-24h">' + snowTxt + '</span> / ' + baseTxt + '</div>';
+    const icon = L.divIcon({
+      className: cls.join(' '),
+      html: html,
+      iconSize: null,
+      iconAnchor: [0, 0]
+    });
+    L.marker([r.lat, r.lng], { icon, title: r.name }).addTo(map);
+  });
+
+  map.fitBounds(bounds, { padding: [40, 40] });
+}
+
+function renderTable(resorts) {
+  const el = document.getElementById('content');
+  const rows = resorts.map(r => {
+    const stateLbl = r.state ? r.state.replace('US-', '') : '';
+    return (
+      '<tr>' +
+        '<td class="resort">' +
+          '<a href="' + r.url + '" target="_blank" rel="noopener">' + r.name + '</a>' +
+          (stateLbl ? '<span class="state">' + stateLbl + '</span>' : '') +
+          '<div class="status-line">' + fmtStatus(r) + '</div>' +
+        '</td>' +
+        '<td class="num">' + fmtSnow(r.snow24) + '</td>' +
+        '<td class="num">' + (r.base != null ? r.base + '"' : '—') + '</td>' +
+        '<td class="num" style="font-weight:400;font-size:11px;color:#64748b;white-space:nowrap;">' +
+          fmtUpdated(r) +
+        '</td>' +
+      '</tr>'
+    );
+  }).join('');
+
+  el.classList.remove('loading');
+  el.innerHTML =
+    '<table>' +
+      '<thead><tr>' +
+        '<th>Resort</th>' +
+        '<th class="num">24h</th>' +
+        '<th class="num">Base</th>' +
+        '<th class="num">Updated</th>' +
+      '</tr></thead>' +
+      '<tbody>' + rows + '</tbody>' +
+    '</table>';
 }
 
 async function load() {
@@ -142,39 +258,13 @@ async function load() {
     if (!res.ok) throw new Error('worker returned ' + res.status);
     const data = await res.json();
     if (!data.resorts || !data.resorts.length) throw new Error('no resorts in response');
-
-    const rows = data.resorts.map(r => {
-      const stateLbl = r.state ? r.state.replace('US-', '') : '';
-      return (
-        '<tr>' +
-          '<td class="resort">' +
-            '<a href="' + r.url + '" target="_blank" rel="noopener">' + r.name + '</a>' +
-            (stateLbl ? '<span class="state">' + stateLbl + '</span>' : '') +
-            '<div class="status-line">' + fmtStatus(r) + '</div>' +
-          '</td>' +
-          '<td class="num">' + fmtSnow(r.snow24) + '</td>' +
-          '<td class="num">' + (r.base != null ? r.base + '"' : '—') + '</td>' +
-          '<td class="num" style="font-weight:400;font-size:11px;color:#64748b;white-space:nowrap;">' +
-            fmtUpdated(r) +
-          '</td>' +
-        '</tr>'
-      );
-    }).join('');
-
-    el.classList.remove('loading');
-    el.innerHTML =
-      '<table>' +
-        '<thead><tr>' +
-          '<th>Resort</th>' +
-          '<th class="num">24h</th>' +
-          '<th class="num">Base</th>' +
-          '<th class="num">Updated</th>' +
-        '</tr></thead>' +
-        '<tbody>' + rows + '</tbody>' +
-      '</table>';
+    renderMap(data.resorts);
+    renderTable(data.resorts);
   } catch (err) {
     el.className = 'error';
     el.textContent = 'Could not load snow report: ' + err.message;
+    document.getElementById('map').innerHTML =
+      '<div style="padding:40px;text-align:center;color:#94a3b8;font-size:13px;">Map will appear once the snow data loads.</div>';
   }
 }
 
