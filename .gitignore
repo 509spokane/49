@@ -1,2 +1,6 @@
 .claude/worktrees/
 .claude/scheduled_tasks.lock
+
+# Wrangler local cache (don't commit — contains CF account email/id)
+scheduler/.wrangler/
+.wrangler/

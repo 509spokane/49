@@ -19,22 +19,43 @@ async function handleRequest(request) {
     return new Response(null, { headers })
   }
 
-  try {
-    const res = await fetch('https://opensnow.com/explore/regions/inlandnorthwest/snow-report', {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9'
-      },
-      cf: { cacheTtl: 300, cacheEverything: true }
-    })
-    if (!res.ok) throw new Error('opensnow fetch failed: ' + res.status)
-    const html = await res.text()
+  // OpenSnow only server-renders the first ~10 resorts of a region page, so
+  // we fetch the Inland Northwest regional page AND a short list of
+  // west-side-Washington ski areas (and Mission Ridge) individually, then
+  // merge by slug.
+  const BROWSER_HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.9'
+  }
+  const WEST_SIDE_SLUGS = [
+    'mtbaker',
+    'stevenspass',
+    'crystalmountain',
+    'whitepass',
+    'missionridge'
+  ]
 
-    // Extract the __NUXT_DATA__ JSON payload
+  function extractPayload(html) {
     const m = html.match(/id="__NUXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)
-    if (!m) throw new Error('could not find __NUXT_DATA__ block')
-    const P = JSON.parse(m[1])
+    if (!m) return null
+    try { return JSON.parse(m[1]) } catch (e) { return null }
+  }
+
+  async function fetchHtml(url) {
+    const r = await fetch(url, { headers: BROWSER_HEADERS, cf: { cacheTtl: 300, cacheEverything: true } })
+    if (!r.ok) return null
+    return r.text()
+  }
+
+  try {
+    const [regionalHtml, ...soloHtmls] = await Promise.all([
+      fetchHtml('https://opensnow.com/explore/regions/inlandnorthwest/snow-report'),
+      ...WEST_SIDE_SLUGS.map(slug => fetchHtml('https://opensnow.com/location/' + slug + '/snow-summary'))
+    ])
+    if (!regionalHtml) throw new Error('inland-NW page fetch failed')
+    const P = extractPayload(regionalHtml)
+    if (!P) throw new Error('could not find __NUXT_DATA__ in inland-NW page')
 
     // Single-level dereference
     const D = v => (typeof v === 'number' && v >= 0 && v < P.length) ? P[v] : v
@@ -53,57 +74,52 @@ async function handleRequest(request) {
       return Math.round(2 * R * Math.asin(Math.sqrt(a)))
     }
 
-    const results = []
-    const seen = new Set()
-    for (const v of P) {
-      if (!v || typeof v !== 'object' || Array.isArray(v)) continue
-      if (!('history_snow_daily' in v) || !('name' in v) || !('slug' in v)) continue
-      const name = D(v.name)
-      const slug = D(v.slug)
-      if (typeof slug !== 'string' || seen.has(slug)) continue
-      seen.add(slug)
+    // Build a single resort record from a resort dict (v) within a Nuxt
+    // payload. Returns null if not a usable resort entry. The payload is
+    // captured by the derefencer closure passed in.
+    function buildResort(v, Dloc) {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+      if (!('history_snow_daily' in v) || !('name' in v) || !('slug' in v)) return null
+      const name = Dloc(v.name)
+      const slug = Dloc(v.slug)
+      if (typeof slug !== 'string') return null
 
-      // history_snow_daily → list of refs → first observation dict
-      const hsdList = D(v.history_snow_daily)
+      const hsdList = Dloc(v.history_snow_daily)
       let snow24 = null, base = null, obsTime = null
       if (Array.isArray(hsdList) && hsdList.length) {
-        const first = D(hsdList[0])
+        const first = Dloc(hsdList[0])
         if (first && typeof first === 'object') {
-          snow24 = D(first.precip_snow)
-          base   = D(first.snow_depth)
-          obsTime = D(first.display_at_local_label)
+          snow24  = Dloc(first.precip_snow)
+          base    = Dloc(first.snow_depth)
+          obsTime = Dloc(first.display_at_local_label)
         }
       }
 
-      const rr = D(v.resort_report)
+      const rr = Dloc(v.resort_report)
       let updated = null, status = null, liftsOpen = null, liftsTotal = null
       if (rr && typeof rr === 'object') {
-        updated    = D(rr.display_at_local_label)
-        status     = D(rr.status_display_detail)
-        liftsOpen  = D(rr.lifts_open)
-        liftsTotal = D(rr.lifts_total)
+        updated    = Dloc(rr.display_at_local_label)
+        status     = Dloc(rr.status_display_detail)
+        liftsOpen  = Dloc(rr.lifts_open)
+        liftsTotal = Dloc(rr.lifts_total)
       }
 
-      // coordinates: v.coordinates → { point: [lng, lat] }
       let lat = null, lng = null
-      const coords = D(v.coordinates)
+      const coords = Dloc(v.coordinates)
       if (coords && typeof coords === 'object') {
-        const pt = D(coords.point)
+        const pt = Dloc(coords.point)
         if (Array.isArray(pt) && pt.length >= 2) {
-          const a = D(pt[0]), b = D(pt[1])
-          if (typeof a === 'number' && typeof b === 'number') {
-            lng = a; lat = b
-          }
+          const a = Dloc(pt[0]), b = Dloc(pt[1])
+          if (typeof a === 'number' && typeof b === 'number') { lng = a; lat = b }
         }
       }
-      const distance = distMi(lat, lng)
 
-      results.push({
+      return {
         name:   String(name),
         slug:   slug,
-        state:  typeof D(v.state_code) === 'string' ? D(v.state_code) : null,
+        state:  typeof Dloc(v.state_code) === 'string' ? Dloc(v.state_code) : null,
         lat, lng,
-        distanceMi: distance,
+        distanceMi: distMi(lat, lng),
         snow24: typeof snow24 === 'number' ? snow24 : null,
         base:   typeof base === 'number' ? base : null,
         obsTime: typeof obsTime === 'string' ? obsTime : null,
@@ -112,7 +128,31 @@ async function handleRequest(request) {
         liftsOpen: typeof liftsOpen === 'number' ? liftsOpen : null,
         liftsTotal: typeof liftsTotal === 'number' ? liftsTotal : null,
         url: 'https://opensnow.com/location/' + slug + '/snow-summary'
-      })
+      }
+    }
+
+    // Collect from the Inland-NW regional page
+    const results = []
+    const seen = new Set()
+    for (const v of P) {
+      const r = buildResort(v, D)
+      if (!r || seen.has(r.slug)) continue
+      seen.add(r.slug)
+      results.push(r)
+    }
+
+    // Also pull each west-side solo page
+    for (const html of soloHtmls) {
+      if (!html) continue
+      const Psolo = extractPayload(html)
+      if (!Psolo) continue
+      const Dsolo = v => (typeof v === 'number' && v >= 0 && v < Psolo.length) ? Psolo[v] : v
+      for (const v of Psolo) {
+        const r = buildResort(v, Dsolo)
+        if (!r || seen.has(r.slug)) continue
+        seen.add(r.slug)
+        results.push(r)
+      }
     }
 
     // Sort by distance from 49° North (closest first; unknowns at end)
