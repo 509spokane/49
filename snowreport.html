@@ -42,15 +42,20 @@
   /* Map */
   #map { width: 100%; height: 440px; background: #f1f5f9; }
 
-  /* Each resort shows as a small circle (the dot) with the 24h snow number
-     inside, plus a little name label beside it. */
+  /* Each resort is a 0-sized container pinned to the geo point. The circle
+     is absolutely positioned so its center lands exactly on the point; the
+     name label floats beside it (left or right). */
   .snow-dot {
-    display: flex;
-    align-items: center;
+    position: relative;
+    width: 0;
+    height: 0;
     font-family: 'DM Sans', sans-serif;
-    transform: translate(-50%, -50%);  /* center the dot on the geo point */
+    pointer-events: none;  /* re-enabled on children below */
   }
   .snow-dot .sd-circle {
+    position: absolute;
+    left: 0; top: 0;
+    transform: translate(-50%, -50%);  /* center the circle on (0,0) */
     width: 28px;
     height: 28px;
     border-radius: 50%;
@@ -64,10 +69,13 @@
     justify-content: center;
     box-shadow: 0 1px 2px rgba(0,0,0,0.35);
     font-variant-numeric: tabular-nums;
-    flex-shrink: 0;
+    pointer-events: auto;
   }
   .snow-dot .sd-label {
-    margin-left: 5px;
+    position: absolute;
+    top: 50%;
+    left: 20px;                         /* just outside the circle (half + gap) */
+    transform: translateY(-50%);
     background: rgba(255,255,255,0.92);
     padding: 1px 5px;
     border-radius: 4px;
@@ -77,9 +85,12 @@
     white-space: nowrap;
     box-shadow: 0 1px 1px rgba(0,0,0,0.15);
     letter-spacing: 0.02em;
+    pointer-events: auto;
   }
-  .snow-dot.label-left { flex-direction: row-reverse; }
-  .snow-dot.label-left .sd-label { margin-left: 0; margin-right: 5px; }
+  .snow-dot.label-left .sd-label {
+    left: auto;
+    right: 20px;
+  }
   .snow-dot.has-snow .sd-circle { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
   .snow-dot.is-home .sd-circle { border-color: #b91c1c; color: #b91c1c; }
   .snow-dot.is-home.has-snow .sd-circle { background: #b91c1c; border-color: #b91c1c; color: #fff; }
@@ -285,41 +296,48 @@ function renderMap(resorts) {
   map.fitBounds(bounds, { padding: [40, 40] });
 
   // After render / on zoom, hide any name labels whose bounding boxes overlap
-  // another marker's label or circle. The dots themselves are always visible.
+  // another marker's label or circle. The circles themselves are always visible.
   function resolveOverlaps() {
     const items = markers.map(m => {
       const el = m.getElement();
       if (!el) return null;
-      const label = el.querySelector('.sd-label');
-      if (label) label.style.display = '';  // reset each time
-      return { el, label, rect: null };
+      const circle = el.querySelector('.sd-circle');
+      const label  = el.querySelector('.sd-label');
+      if (label) label.style.display = '';   // reset so geometry is accurate
+      return { el, circle, label };
     }).filter(Boolean);
-    // Compute rects AFTER resetting display
-    items.forEach(it => { it.rect = it.el.getBoundingClientRect(); });
+
+    // Snapshot rectangles after reset
+    items.forEach(it => {
+      it.circleRect = it.circle ? it.circle.getBoundingClientRect() : null;
+      it.labelRect  = it.label  ? it.label.getBoundingClientRect()  : null;
+    });
 
     function overlap(a, b) {
+      if (!a || !b) return false;
       return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
     }
 
-    // Greedy: for each pair whose combined box overlaps, hide the lower-priority
-    // label. Priority: home resort first, then has-snow, then order in list.
+    // Greedy: walk pairs; if label of b overlaps a's label OR a's circle,
+    // hide b's label. Priority is list order (closest to 49° first — worker
+    // already sorts that way).
     for (let i = 0; i < items.length; i++) {
+      const a = items[i];
       for (let j = i + 1; j < items.length; j++) {
-        const a = items[i], b = items[j];
-        if (!a.label || !b.label) continue;
-        if (a.label.style.display === 'none' || b.label.style.display === 'none') continue;
-        if (overlap(a.rect, b.rect)) {
-          // Hide whichever has lower priority (further down the list)
+        const b = items[j];
+        if (!b.label || b.label.style.display === 'none') continue;
+        const hit = overlap(b.labelRect, a.circleRect) ||
+                    (a.label && a.label.style.display !== 'none' && overlap(b.labelRect, a.labelRect));
+        if (hit) {
           b.label.style.display = 'none';
-          // Recompute b's rect without its label so remaining checks are accurate
-          b.rect = b.el.getBoundingClientRect();
+          b.labelRect = null;
         }
       }
     }
   }
 
   map.on('zoomend moveend', resolveOverlaps);
-  setTimeout(resolveOverlaps, 50);  // initial pass after fitBounds
+  setTimeout(resolveOverlaps, 80);  // initial pass after fitBounds + tiles
 }
 
 function renderTable(resorts) {
