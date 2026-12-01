@@ -42,10 +42,11 @@
   /* Map */
   #map { width: 100%; height: 440px; background: #f1f5f9; }
 
-  /* Each resort is a 0-sized container pinned to the geo point. A split
-     pill is absolutely positioned so its center lands exactly on the
-     point: left half = 24h new snow, right half = current base. The name
-     label floats beside it (left or right). */
+  /* Each resort is a 0-sized container pinned to the geo point. A tiny
+     anchor dot lives at (0,0) — that dot lands exactly on the point.
+     The card (two stacked rows: snow pill + name) is positioned so one
+     of its four corners sits at the dot; which corner is chosen per
+     marker to avoid overlapping other markers' cards. */
   .snow-dot {
     position: relative;
     width: 0;
@@ -53,30 +54,51 @@
     font-family: 'DM Sans', sans-serif;
     pointer-events: none;
   }
-  .snow-dot .sd-pill {
+  .snow-dot .sd-anchor {
     position: absolute;
     left: 0; top: 0;
     transform: translate(-50%, -50%);
-    display: flex;
-    background: #fff;
-    border: 1.5px solid #475569;
-    border-radius: 14px;
-    overflow: hidden;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.35);
-    font-variant-numeric: tabular-nums;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #1e293b;
+    box-shadow: 0 0 0 1.5px #fff;
+    z-index: 2;
     pointer-events: auto;
   }
+  .snow-dot .sd-card {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    border-radius: 7px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+    font-variant-numeric: tabular-nums;
+    pointer-events: auto;
+    /* default: dot on bottom-left corner → card extends up-and-right */
+    left: 4px;
+    top: -4px;
+    transform: translateY(-100%);
+  }
+  /* Corner variants (dot is on named corner of the card) */
+  .snow-dot.corner-bl .sd-card { left: 4px;  top: -4px; transform: translateY(-100%); }
+  .snow-dot.corner-br .sd-card { left: -4px; top: -4px; transform: translate(-100%, -100%); }
+  .snow-dot.corner-tl .sd-card { left: 4px;  top: 4px;  transform: translate(0, 0); }
+  .snow-dot.corner-tr .sd-card { left: -4px; top: 4px;  transform: translate(-100%, 0); }
+
+  .snow-dot .sd-pill {
+    display: flex;
+    background: #fff;
+  }
   .snow-dot .sd-half {
-    padding: 2px 8px 2px;
-    min-width: 30px;
+    padding: 1px 6px 2px;
     text-align: center;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     line-height: 1;
   }
-  .snow-dot .sd-half + .sd-half { border-left: 1px solid #cbd5e1; }
+  .snow-dot .sd-half + .sd-half { border-left: 1px solid #e2e8f0; }
   .snow-dot .sd-key {
     font-size: 7px;
     font-weight: 700;
@@ -90,41 +112,22 @@
     color: #1e293b;
   }
   /* New snow present: fill the left half blue */
-  .snow-dot.has-snow .sd-pill { border-color: #1d4ed8; }
   .snow-dot.has-snow .sd-new  { background: #1d4ed8; }
   .snow-dot.has-snow .sd-new .sd-key { color: #dbeafe; }
   .snow-dot.has-snow .sd-new .sd-val { color: #fff; }
   .snow-dot.has-snow .sd-pill .sd-half + .sd-half { border-left-color: #1d4ed8; }
-  /* Home resort: red theme (replaces blue) */
-  .snow-dot.is-home .sd-pill { border-color: #b91c1c; }
-  .snow-dot.is-home .sd-key  { color: #b91c1c; }
-  .snow-dot.is-home .sd-val  { color: #b91c1c; }
-  .snow-dot.is-home.has-snow .sd-new { background: #b91c1c; }
-  .snow-dot.is-home.has-snow .sd-new .sd-key { color: #fee2e2; }
-  .snow-dot.is-home.has-snow .sd-new .sd-val { color: #fff; }
-  .snow-dot.is-home .sd-pill .sd-half + .sd-half { border-left-color: #b91c1c; }
 
-  .snow-dot .sd-label {
-    position: absolute;
-    top: 50%;
-    left: 44px;                         /* just outside the pill (half-width + gap) */
-    transform: translateY(-50%);
-    background: rgba(255,255,255,0.92);
-    padding: 1px 5px;
-    border-radius: 4px;
+  .snow-dot .sd-name {
+    background: rgba(255,255,255,0.95);
+    border-top: 1px solid #e2e8f0;
+    padding: 1px 6px 2px;
     font-size: 10px;
     font-weight: 700;
     color: #1e293b;
-    white-space: nowrap;
-    box-shadow: 0 1px 1px rgba(0,0,0,0.15);
+    text-align: center;
     letter-spacing: 0.02em;
-    pointer-events: auto;
+    white-space: nowrap;
   }
-  .snow-dot.label-left .sd-label {
-    left: auto;
-    right: 44px;
-  }
-  .snow-dot.is-home .sd-label { color: #b91c1c; }
 
   /* Popup */
   .leaflet-popup-content { margin: 8px 12px; font-family: 'DM Sans', sans-serif; font-size: 13px; }
@@ -269,19 +272,9 @@ function renderMap(resorts) {
 
   const bounds = L.latLngBounds(withCoords.map(r => [r.lat, r.lng]));
 
-  // Decide label side based on each resort's lng relative to its nearest neighbor
-  // (so two nearby resorts end up with labels on opposite sides).
-  function pickSide(r) {
-    let nearest = null, minD = Infinity;
-    for (const other of withCoords) {
-      if (other.slug === r.slug) continue;
-      const dx = other.lng - r.lng, dy = other.lat - r.lat;
-      const d2 = dx*dx + dy*dy;
-      if (d2 < minD) { minD = d2; nearest = other; }
-    }
-    if (!nearest) return 'right';
-    // If nearest neighbor is to the right, put my label on the left (and vice versa).
-    return (nearest.lng > r.lng) ? 'left' : 'right';
+  // Render "49 Degrees North" as "49° North" (same for similar names)
+  function prettyName(n) {
+    return String(n || '').replace(/(\d+)\s+Degrees\b/i, '$1°');
   }
 
   const markers = [];
@@ -289,26 +282,26 @@ function renderMap(resorts) {
     const snowTxt = (r.snow24 == null || r.snow24 <= 0) ? '0"' : r.snow24 + '"';
     const baseTxt = (r.base   == null || r.base   <= 0) ? '0"' : r.base   + '"';
     const hasSnow = r.snow24 != null && r.snow24 >= 1;
-    const isHome = r.slug === HOME_SLUG;
-    const side = pickSide(r);
 
     const cls = ['snow-dot'];
     if (hasSnow) cls.push('has-snow');
-    if (isHome)  cls.push('is-home');
-    if (side === 'left') cls.push('label-left');
+    cls.push('corner-bl');  // default corner, may change after resolveOverlaps()
 
     const html =
-      '<div class="sd-pill">' +
-        '<div class="sd-half sd-new">' +
-          '<div class="sd-key">24H</div>' +
-          '<div class="sd-val">' + snowTxt + '</div>' +
+      '<div class="sd-anchor"></div>' +
+      '<div class="sd-card">' +
+        '<div class="sd-pill">' +
+          '<div class="sd-half sd-new">' +
+            '<div class="sd-key">24H</div>' +
+            '<div class="sd-val">' + snowTxt + '</div>' +
+          '</div>' +
+          '<div class="sd-half sd-tot">' +
+            '<div class="sd-key">TOTAL</div>' +
+            '<div class="sd-val">' + baseTxt + '</div>' +
+          '</div>' +
         '</div>' +
-        '<div class="sd-half sd-tot">' +
-          '<div class="sd-key">TOTAL</div>' +
-          '<div class="sd-val">' + baseTxt + '</div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="sd-label">' + r.name + '</div>';
+        '<div class="sd-name">' + prettyName(r.name) + '</div>' +
+      '</div>';
     const icon = L.divIcon({
       className: cls.join(' '),
       html: html,
@@ -336,42 +329,58 @@ function renderMap(resorts) {
 
   // After render / on zoom, hide any name labels whose bounding boxes overlap
   // another marker's label or circle. The circles themselves are always visible.
+  // For each marker, pick the corner (bl / br / tl / tr) whose resulting
+  // card has the least overlap with higher-priority cards and with other
+  // markers' anchor dots. Processed in list order (closest to 49° first).
+  const CORNERS = ['bl', 'br', 'tl', 'tr'];
   function resolveOverlaps() {
     const items = markers.map(m => {
       const el = m.getElement();
       if (!el) return null;
-      const pill  = el.querySelector('.sd-pill');
-      const label = el.querySelector('.sd-label');
-      if (label) label.style.display = '';   // reset so geometry is accurate
-      return { el, pill, label };
+      const anchor = el.querySelector('.sd-anchor');
+      const card   = el.querySelector('.sd-card');
+      return { el, anchor, card };
     }).filter(Boolean);
+    if (!items.length) return;
 
-    // Snapshot rectangles after reset
-    items.forEach(it => {
-      it.pillRect  = it.pill  ? it.pill.getBoundingClientRect()  : null;
-      it.labelRect = it.label ? it.label.getBoundingClientRect() : null;
-    });
-
-    function overlap(a, b) {
-      if (!a || !b) return false;
-      return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
+    function cornerClass(cls) { return 'corner-' + cls; }
+    function setCorner(it, corner) {
+      CORNERS.forEach(c => it.el.classList.remove(cornerClass(c)));
+      it.el.classList.add(cornerClass(corner));
+    }
+    function area(r) { return Math.max(0, r.right-r.left) * Math.max(0, r.bottom-r.top); }
+    function overlapArea(a, b) {
+      if (!a || !b) return 0;
+      const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      return (w > 0 && h > 0) ? w * h : 0;
     }
 
-    // Greedy: walk pairs; if label of b overlaps a's label OR a's pill,
-    // hide b's label. Priority is list order (closest to 49° first — worker
-    // already sorts that way).
-    for (let i = 0; i < items.length; i++) {
-      const a = items[i];
-      for (let j = i + 1; j < items.length; j++) {
-        const b = items[j];
-        if (!b.label || b.label.style.display === 'none') continue;
-        const hit = overlap(b.labelRect, a.pillRect) ||
-                    (a.label && a.label.style.display !== 'none' && overlap(b.labelRect, a.labelRect));
-        if (hit) {
-          b.label.style.display = 'none';
-          b.labelRect = null;
+    // Snapshot anchor positions (these don't move with corner choice)
+    items.forEach(it => {
+      it.anchorRect = it.anchor ? it.anchor.getBoundingClientRect() : null;
+    });
+
+    const placed = [];
+    for (const it of items) {
+      if (!it.card) continue;
+      let bestCorner = 'bl';
+      let bestScore = Infinity;
+      for (const c of CORNERS) {
+        setCorner(it, c);
+        const r = it.card.getBoundingClientRect();
+        let score = 0;
+        for (const p of placed) score += overlapArea(r, p.cardRect) * 2;
+        for (const other of items) {
+          if (other === it) continue;
+          score += overlapArea(r, other.anchorRect) * 3;
         }
+        if (score < bestScore) { bestScore = score; bestCorner = c; }
+        if (score === 0) break;
       }
+      setCorner(it, bestCorner);
+      it.cardRect = it.card.getBoundingClientRect();
+      placed.push(it);
     }
   }
 
