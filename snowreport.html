@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Regional Snow Report — Inland Northwest</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #e2e8f0;
+    color: #111;
+    padding: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  header { margin: 6px 0 14px; }
+  h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin: 0 0 4px;
+    line-height: 1.15;
+  }
+  .sub { font-size: 13px; color: #475569; }
+  .sub a { color: #2563eb; text-decoration: none; }
+  .back { display: inline-block; font-size: 13px; color: #2563eb; text-decoration: none; margin-bottom: 10px; }
+
+  .card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 10px 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  thead th {
+    text-align: left;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+    padding: 6px 4px;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+  }
+  thead th.num { text-align: right; }
+  tbody td { padding: 8px 4px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+  tbody td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  tbody tr:last-child td { border-bottom: none; }
+  .resort { font-weight: 600; color: #111; }
+  .resort a { color: inherit; text-decoration: none; }
+  .resort a:hover { text-decoration: underline; }
+  .state { color: #64748b; font-size: 11px; font-weight: 500; margin-left: 4px; }
+  .snow-big { font-size: 17px; color: #1d4ed8; }
+  .snow-zero { color: #94a3b8; }
+  .status-line { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .status-open { color: #16a34a; font-weight: 600; }
+  .status-closed { color: #dc2626; }
+  .loading, .error { text-align: center; padding: 30px 10px; color: #64748b; font-size: 14px; }
+  .error { color: #b91c1c; }
+  .foot {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 10px;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .foot a { color: #2563eb; text-decoration: none; }
+
+  @media (max-width: 420px) {
+    body { padding: 10px; }
+    .card { padding: 8px 10px; }
+    table { font-size: 13px; }
+    thead th { font-size: 10px; padding: 5px 3px; }
+    tbody td { padding: 7px 3px; }
+    .snow-big { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./">&larr; Back to 49° conditions</a>
+  <header>
+    <h1>Regional Snow — Inland NW</h1>
+    <div class="sub">24-hour new snow across nearby ski areas, via <a href="https://opensnow.com/explore/regions/inlandnorthwest/snow-report" target="_blank" rel="noopener">OpenSnow</a>.</div>
+  </header>
+
+  <div class="card">
+    <div id="content" class="loading">Loading…</div>
+  </div>
+
+  <div class="foot">
+    Data from OpenSnow's Inland Northwest page.
+    OpenSnow's "Last 24 Hours" is their best observation per resort
+    (resort report when available, otherwise nearby SNOTEL stations).
+  </div>
+</div>
+
+<script>
+// Change this to wherever you deploy the worker.
+const WORKER_URL = 'https://regional-snow.todd-0ce.workers.dev';
+
+function fmtSnow(n) {
+  if (n == null) return '<span class="snow-zero">—</span>';
+  if (n <= 0)    return '<span class="snow-zero">0"</span>';
+  const cls = n >= 1 ? 'snow-big' : '';
+  return '<span class="' + cls + '">' + n + '"</span>';
+}
+
+function fmtStatus(r) {
+  if (!r.status) return '';
+  const s = r.status.toLowerCase();
+  let cls = '';
+  if (s.startsWith('open'))   cls = 'status-open';
+  else if (s.includes('closed')) cls = 'status-closed';
+  let line = '<span class="' + cls + '">' + r.status + '</span>';
+  if (r.liftsOpen != null && r.liftsTotal) {
+    line += ' · ' + r.liftsOpen + '/' + r.liftsTotal + ' lifts';
+  }
+  return line;
+}
+
+function fmtUpdated(r) {
+  // Prefer the resort's own report time, then the observation time.
+  return r.updated || r.obsTime || '';
+}
+
+async function load() {
+  const el = document.getElementById('content');
+  try {
+    const res = await fetch(WORKER_URL, { cache: 'no-store' });
+    if (!res.ok) throw new Error('worker returned ' + res.status);
+    const data = await res.json();
+    if (!data.resorts || !data.resorts.length) throw new Error('no resorts in response');
+
+    const rows = data.resorts.map(r => {
+      const stateLbl = r.state ? r.state.replace('US-', '') : '';
+      return (
+        '<tr>' +
+          '<td class="resort">' +
+            '<a href="' + r.url + '" target="_blank" rel="noopener">' + r.name + '</a>' +
+            (stateLbl ? '<span class="state">' + stateLbl + '</span>' : '') +
+            '<div class="status-line">' + fmtStatus(r) + '</div>' +
+          '</td>' +
+          '<td class="num">' + fmtSnow(r.snow24) + '</td>' +
+          '<td class="num">' + (r.base != null ? r.base + '"' : '—') + '</td>' +
+          '<td class="num" style="font-weight:400;font-size:11px;color:#64748b;white-space:nowrap;">' +
+            fmtUpdated(r) +
+          '</td>' +
+        '</tr>'
+      );
+    }).join('');
+
+    el.classList.remove('loading');
+    el.innerHTML =
+      '<table>' +
+        '<thead><tr>' +
+          '<th>Resort</th>' +
+          '<th class="num">24h</th>' +
+          '<th class="num">Base</th>' +
+          '<th class="num">Updated</th>' +
+        '</tr></thead>' +
+        '<tbody>' + rows + '</tbody>' +
+      '</table>';
+  } catch (err) {
+    el.className = 'error';
+    el.textContent = 'Could not load snow report: ' + err.message;
+  }
+}
+
+load();
+</script>
+</body>
+</html>
