@@ -1,4 +1,4 @@
-name: Capture Lodge Webcam
+name: Capture Webcams
 
 on:
   # Main trigger is the Cloudflare Worker in scheduler/ (every 30 min via workflow_dispatch);
@@ -32,78 +32,105 @@ jobs:
       - name: Install Pillow
         run: pip install -q pillow
 
-      - name: Capture webcam frame
+      - name: Capture webcam frames
         run: |
           set -e
           DATE=$(date -u +%Y-%m-%d)
           TIME=$(date -u +%H-%M)
-          mkdir -p "frames/$DATE/lodge"
-          CORRUPTED=false
+          TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-          echo "Downloading lodge webcam at $DATE $TIME..."
-          curl -s --connect-timeout 10 --max-time 30 \
-            -A "Mozilla/5.0" \
-            -o "frames/$DATE/lodge/$TIME.jpg" \
-            https://www.ski49n.com/webcams/lodge.jpg
+          # Each entry: NAME|URL|ENABLED (sunrise/Chair 5 is dormant — the ski49n
+          # URL has been serving a stale frozen frame since Oct 2026; flip to 1
+          # once the camera is live again).
+          CAMS=(
+            "lodge|https://www.ski49n.com/webcams/lodge.jpg|1"
+            "summit|https://www.ski49n.com/webcams/summit.jpg|1"
+            "sunrise|https://www.ski49n.com/webcams/sunrise.jpg|0"
+          )
 
-          if [ ! -s "frames/$DATE/lodge/$TIME.jpg" ]; then
-            echo "ERROR: Image download failed or empty"
-            exit 1
-          fi
+          for entry in "${CAMS[@]}"; do
+            IFS='|' read -r CAM URL ENABLED <<< "$entry"
+            if [ "$ENABLED" != "1" ]; then
+              echo "Skipping $CAM (dormant)"
+              continue
+            fi
 
-          # Validate it's a real JPEG (first 2 bytes must be FF D8)
-          HEADER=$(xxd -l 2 -p "frames/$DATE/lodge/$TIME.jpg")
-          if [ "$HEADER" != "ffd8" ]; then
-            echo "WARNING: Not a valid JPEG (header: $HEADER) — quarantining"
-            CORRUPTED=true
-          fi
+            CAM_DIR="frames/$DATE/$CAM"
+            OUT="$CAM_DIR/$TIME.jpg"
+            mkdir -p "$CAM_DIR"
+            CORRUPTED=false
 
-          # Deep-validate: detect partial-download corruption (vertical stripes).
-          # When the webcam stream cuts out mid-frame, the JPEG decoder fills the
-          # remaining rows by repeating the last valid 8-row MCU block — producing
-          # long runs of identical consecutive rows. Real images never have this.
-          if [ "$CORRUPTED" = "false" ]; then
-            if python3 .github/scripts/check_stripe.py "frames/$DATE/lodge/$TIME.jpg"; then
-              echo "Image passed stripe check"
-            else
-              echo "Stripe corruption detected — quarantining"
+            echo "Downloading $CAM webcam at $DATE $TIME..."
+            if ! curl -s --connect-timeout 10 --max-time 30 \
+                   -A "Mozilla/5.0" \
+                   -o "$OUT" "$URL"; then
+              echo "WARNING: $CAM download failed — skipping"
+              rm -f "$OUT"
+              continue
+            fi
+
+            if [ ! -s "$OUT" ]; then
+              echo "WARNING: $CAM image empty — skipping"
+              rm -f "$OUT"
+              continue
+            fi
+
+            # Validate it's a real JPEG (first 2 bytes must be FF D8)
+            HEADER=$(xxd -l 2 -p "$OUT")
+            if [ "$HEADER" != "ffd8" ]; then
+              echo "WARNING: $CAM not a valid JPEG (header: $HEADER) — quarantining"
               CORRUPTED=true
             fi
-          fi
 
-          # Corruption check needs the full-size frame; store the 1600px version.
-          python3 .github/scripts/frames_maint.py resize "frames/$DATE/lodge/$TIME.jpg"
-
-          if [ "$CORRUPTED" = "true" ]; then
-            # File stays in place — log it to quarantine index for admin review
-            mkdir -p frames/quarantine
-            QINDEX="frames/quarantine/index.json"
-            TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-            if [ -f "$QINDEX" ]; then
-              jq --arg date "$DATE" --arg time "$TIME" --arg ts "$TIMESTAMP" \
-                '. += [{"date":$date,"time":$time,"reason":"JPEG integrity check failed","quarantined_at":$ts}]' \
-                "$QINDEX" > "$QINDEX.tmp" && mv "$QINDEX.tmp" "$QINDEX"
-            else
-              printf '[{"date":"%s","time":"%s","reason":"JPEG integrity check failed","quarantined_at":"%s"}]\n' \
-                "$DATE" "$TIME" "$TIMESTAMP" > "$QINDEX"
-            fi
-            echo "Quarantined: frames/$DATE/lodge/$TIME.jpg added to $QINDEX"
-          else
-            echo "Downloaded: $(wc -c < frames/$DATE/lodge/$TIME.jpg) bytes (valid JPEG)"
-
-            MANIFEST="frames/$DATE/manifest.json"
-            if [ -f "$MANIFEST" ]; then
-              jq --arg t "$TIME" '.lodge += [$t] | .lodge |= unique | .lodge |= sort' "$MANIFEST" > "$MANIFEST.tmp" && mv "$MANIFEST.tmp" "$MANIFEST"
-              echo "Updated manifest"
-            else
-              echo "{\"date\":\"$DATE\",\"lodge\":[\"$TIME\"]}" > "$MANIFEST"
-              echo "Created manifest"
+            # Deep-validate: detect partial-download corruption (vertical stripes).
+            # When the webcam stream cuts out mid-frame, the JPEG decoder fills the
+            # remaining rows by repeating the last valid 8-row MCU block — producing
+            # long runs of identical consecutive rows. Real images never have this.
+            if [ "$CORRUPTED" = "false" ]; then
+              if python3 .github/scripts/check_stripe.py "$OUT"; then
+                echo "$CAM passed stripe check"
+              else
+                echo "$CAM stripe corruption detected — quarantining"
+                CORRUPTED=true
+              fi
             fi
 
-            # Keep frames/index.json up to date with all available dates
-            ls frames/ | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | sort | jq -Rs '[split("\n")[] | select(length>0)]' > frames/index.json
-            echo "Updated frames/index.json"
-          fi
+            # Corruption check needs the full-size frame; store the 1600px version.
+            python3 .github/scripts/frames_maint.py resize "$OUT"
+
+            if [ "$CORRUPTED" = "true" ]; then
+              # File stays in place — log it to quarantine index for admin review
+              mkdir -p frames/quarantine
+              QINDEX="frames/quarantine/index.json"
+              if [ -f "$QINDEX" ]; then
+                jq --arg date "$DATE" --arg cam "$CAM" --arg time "$TIME" --arg ts "$TIMESTAMP" \
+                  '. += [{"date":$date,"cam":$cam,"time":$time,"reason":"JPEG integrity check failed","quarantined_at":$ts}]' \
+                  "$QINDEX" > "$QINDEX.tmp" && mv "$QINDEX.tmp" "$QINDEX"
+              else
+                printf '[{"date":"%s","cam":"%s","time":"%s","reason":"JPEG integrity check failed","quarantined_at":"%s"}]\n' \
+                  "$DATE" "$CAM" "$TIME" "$TIMESTAMP" > "$QINDEX"
+              fi
+              echo "Quarantined: $OUT added to $QINDEX"
+            else
+              echo "Downloaded $CAM: $(wc -c < "$OUT") bytes (valid JPEG)"
+
+              MANIFEST="frames/$DATE/manifest.json"
+              if [ -f "$MANIFEST" ]; then
+                jq --arg cam "$CAM" --arg t "$TIME" \
+                  '.[$cam] = (((.[$cam] // []) + [$t]) | unique | sort)' \
+                  "$MANIFEST" > "$MANIFEST.tmp" && mv "$MANIFEST.tmp" "$MANIFEST"
+                echo "Updated manifest ($CAM)"
+              else
+                jq -n --arg date "$DATE" --arg cam "$CAM" --arg t "$TIME" \
+                  '{date: $date} + {($cam): [$t]}' > "$MANIFEST"
+                echo "Created manifest ($CAM)"
+              fi
+            fi
+          done
+
+          # Keep frames/index.json up to date with all available dates
+          ls frames/ | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | sort | jq -Rs '[split("\n")[] | select(length>0)]' > frames/index.json
+          echo "Updated frames/index.json"
 
       - name: Prune older days to daytime frames
         run: python3 .github/scripts/frames_maint.py prune

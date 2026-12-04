@@ -659,7 +659,7 @@ body {
     <div id="lodgeDailyCard" style="position:relative;background:#fff;color:#111;border-radius:12px;padding:20px 22px;font-size:16px;line-height:1.5;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,0.25);">
       <button id="lodgeDailyCloseButton" type="button" aria-label="Close" style="position:absolute;top:8px;right:10px;background:transparent;color:#334155;border:none;font-size:26px;line-height:1;padding:4px 8px;cursor:pointer;">×</button>
       <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:14px;">
-        <div style="font-size:17px;font-weight:700;">View a timelapse video of&hellip;</div>
+        <div id="tlPopupTitle" style="font-size:17px;font-weight:700;">View a timelapse video of&hellip;</div>
         <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="recent24" value="recent24" style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">latest 24hrs</label>
         <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="recent48" value="recent48" checked style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">latest 48hrs</label>
         <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="daily" value="daily" style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">multiple days</label>
@@ -681,11 +681,12 @@ body {
     </div>
   </div>
 </div>
-<div class="section">
+<div class="section" id="summitSection">
   <div class="cam-img-wrap">
     <img src="https://www.ski49n.com/webcams/summit.jpg" alt="Summit Webcam" width="1600" height="900" />
   </div>
   <div class="cam-label">Summit</div>
+  <button id="summitTimelapseButton" type="button" class="cam-pill" style="top:36px;">▶ Timelapse</button>
 </div>
 <div class="section">
   <div class="cam-img-wrap">
@@ -1827,6 +1828,8 @@ loadAvailableDates();
 let _lodgeAnimationFrames = [];
 let _lodgeAnimationIndex = 0;
 let _lodgeAnimationInterval = null;
+let _activeCam = 'lodge';
+const CAM_LABELS = { lodge: 'Lodge', summit: 'Summit', sunrise: 'Chair 5' };
 let _lodgeFrameMs = 250;
 
 function pauseLodgeAnimation() {
@@ -1944,10 +1947,10 @@ async function loadTimelapseFrames(mode) {
   for (const entry of manifests) {
     if (!entry) continue;
     const { date, manifest } = entry;
-    const lodgeTimes = manifest.lodge || [];
+    const camTimes = manifest[_activeCam] || [];
 
     if (hours) {
-      for (const time of lodgeTimes) {
+      for (const time of camTimes) {
         const [hh, mm] = time.split('-');
         if (new Date(`${date}T${hh}:${mm}:00Z`).getTime() >= cutoff) {
           allFrames.push({ date, time });
@@ -1956,7 +1959,7 @@ async function loadTimelapseFrames(mode) {
     } else {
       const noonUTC = 20 * 60; // noon Pacific ≈ 20:00 UTC
       let best = null, bestDiff = Infinity;
-      for (const time of lodgeTimes) {
+      for (const time of camTimes) {
         const [hh, mm] = time.split('-');
         const diff = Math.abs(parseInt(hh) * 60 + parseInt(mm) - noonUTC);
         if (diff < bestDiff) { bestDiff = diff; best = time; }
@@ -2040,17 +2043,22 @@ document.querySelectorAll('.tl-mode').forEach(b => b.addEventListener('change', 
 
 let _resumeAfterSettings = false;
 
-function openTimelapsePopup(e) {
+function openTimelapsePopup(e, cam) {
   e.stopPropagation(); e.preventDefault();
+  if (cam) _activeCam = cam;
   if (_lodgeAnimationInterval) {
     pauseLodgeAnimation();
     _resumeAfterSettings = true;
   }
   _recentCounts = { recent24: null, recent48: null };
+  document.getElementById('tlPopupTitle').innerHTML =
+    'View a ' + (CAM_LABELS[_activeCam] || _activeCam) + ' timelapse of…';
   setTimelapseMode(_tlMode);
   document.getElementById('lodgeDailyToast').style.display = 'flex';
 }
-document.getElementById('lodgeTimelapseButton').addEventListener('click', openTimelapsePopup);
+document.getElementById('lodgeTimelapseButton').addEventListener('click', (e) => openTimelapsePopup(e, 'lodge'));
+const _summitTlBtn = document.getElementById('summitTimelapseButton');
+if (_summitTlBtn) _summitTlBtn.addEventListener('click', (e) => openTimelapsePopup(e, 'summit'));
 
 function closeDailyToast() {
   const toast = document.getElementById('lodgeDailyToast');
@@ -2109,7 +2117,7 @@ function showLodgeFrame(instant) {
 
   const { date, time } = frames[_lodgeAnimationIndex];
   const [hh, mm] = time.split('-');
-  const src = `frames/${date}/lodge/${time}.jpg`;
+  const src = `frames/${date}/${_activeCam}/${time}.jpg`;
 
   const imgA = document.getElementById('lodgeAnimationFrame');
   const imgB = document.getElementById('lodgeAnimationFrameB');

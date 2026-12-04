@@ -24,37 +24,46 @@ def utc_minutes(t):
     return hh * 60 + mm
 
 
+def cam_dirs(folder):
+    # Every subdirectory of a day folder that holds .jpg frames is a cam.
+    return sorted(p for p in folder.iterdir() if p.is_dir() and any(p.glob("*.jpg")))
+
+
 def prune(today, dry_run=False):
     cutoff = today - timedelta(days=KEEP_ALL_DAYS - 1)
     quarantine = json.loads(QINDEX.read_text()) if QINDEX.exists() else []
-    quarantined = {(q["date"], q["time"]) for q in quarantine}
-    removed = []
+    quarantined = {(q["date"], q.get("cam", "lodge"), q["time"]) for q in quarantine}
+    removed = []  # (date, cam, time) tuples
     for folder in sorted(FRAMES.glob("????-??-??")):
         day = date.fromisoformat(folder.name)
-        lodge = folder / "lodge"
-        if day >= cutoff or not lodge.is_dir():
+        if day >= cutoff:
             continue
-        times = sorted(p.stem for p in lodge.glob("*.jpg"))
-        keep = {t for t in times if DAY_START <= local_minutes(day, t) <= DAY_END}
         manifest_path = folder / "manifest.json"
-        manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {"date": folder.name, "lodge": []}
-        if not keep and times:
-            # Never empty a day: keep the frame the timelapse would show, preferring non-quarantined ones.
-            pool = [t for t in manifest.get("lodge", []) if t in times] or times
-            keep = {min(pool, key=lambda t: abs(utc_minutes(t) - NOON_UTC_MIN))}
-        drop = [t for t in times if t not in keep]
-        if not drop:
-            continue
-        removed += [(folder.name, t) for t in drop]
-        if dry_run:
-            continue
-        for t in drop:
-            (lodge / f"{t}.jpg").unlink()
-        manifest["lodge"] = [t for t in manifest.get("lodge", []) if t in keep]
-        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+        manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {"date": folder.name}
+        for cam_dir in cam_dirs(folder):
+            cam = cam_dir.name
+            times = sorted(p.stem for p in cam_dir.glob("*.jpg"))
+            keep = {t for t in times if DAY_START <= local_minutes(day, t) <= DAY_END}
+            if not keep and times:
+                # Never empty a cam's day: keep the frame the timelapse would show,
+                # preferring non-quarantined ones.
+                pool = [t for t in manifest.get(cam, []) if t in times] or times
+                keep = {min(pool, key=lambda t: abs(utc_minutes(t) - NOON_UTC_MIN))}
+            drop = [t for t in times if t not in keep]
+            if not drop:
+                continue
+            removed += [(folder.name, cam, t) for t in drop]
+            if dry_run:
+                continue
+            for t in drop:
+                (cam_dir / f"{t}.jpg").unlink()
+            if cam in manifest:
+                manifest[cam] = [t for t in manifest[cam] if t in keep]
+        if not dry_run:
+            manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     if removed and not dry_run and quarantine:
         gone = set(removed)
-        kept = [q for q in quarantine if (q["date"], q["time"]) not in gone]
+        kept = [q for q in quarantine if (q["date"], q.get("cam", "lodge"), q["time"]) not in gone]
         if len(kept) != len(quarantine):
             QINDEX.write_text(json.dumps(kept, indent=2) + "\n")
     return removed, quarantined
@@ -79,16 +88,16 @@ if __name__ == "__main__":
         removed, quarantined = prune(today, dry_run=cmd == "prune-dry-run")
         print(f"{'Would remove' if cmd == 'prune-dry-run' else 'Removed'} {len(removed)} frames "
               f"({sum(r in quarantined for r in removed)} quarantined)")
-        by_month = {}
-        for d, _ in removed:
-            by_month[d[:7]] = by_month.get(d[:7], 0) + 1
-        for m, n in sorted(by_month.items()):
-            print(f"  {m}: {n}")
+        by_cam = {}
+        for d, cam, _ in removed:
+            by_cam[cam] = by_cam.get(cam, 0) + 1
+        for cam, n in sorted(by_cam.items()):
+            print(f"  {cam}: {n}")
     elif cmd == "resize":
         for p in sys.argv[2:]:
             print(f"{p}: {'resized' if resize(p) else 'already small'}")
     elif cmd == "resize-all":
-        files = sorted(FRAMES.glob("????-??-??/lodge/*.jpg"))
+        files = sorted(FRAMES.glob("????-??-??/*/*.jpg"))
         before = sum(f.stat().st_size for f in files)
         n = sum(resize(f) for f in files)
         after = sum(f.stat().st_size for f in files)
