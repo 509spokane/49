@@ -686,7 +686,7 @@ body {
     <img src="https://www.ski49n.com/webcams/summit.jpg" alt="Summit Webcam" width="1600" height="900" />
   </div>
   <div class="cam-label">Summit</div>
-  <button id="summitTimelapseButton" type="button" class="cam-pill" style="top:36px;">▶ Timelapse</button>
+  <button id="summitTimelapseButton" type="button" class="cam-pill" style="top:36px;display:none;">▶ Timelapse</button>
 </div>
 <div class="section">
   <div class="cam-img-wrap">
@@ -1771,6 +1771,59 @@ function formatDateLabel(dateStr) {
   return d.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric' });
 }
 
+// Per-cam frame history, used to gate the Summit timelapse button / modes while
+// Summit capture is still building up history. Lodge has months of frames so
+// every cap check just passes for Lodge; Summit grows into each capability as
+// it accumulates 24 h, 48 h, then 5 days of frames.
+let _camAvail = {};           // { cam: { days: Set<date>, oldestMs: number } }
+let _camAvailLoaded = false;
+
+function camCapabilities(cam) {
+  // Before the async scan lands, fall back to "all available" so we don't
+  // accidentally hide Lodge options (which are what existing visitors see).
+  if (!_camAvailLoaded) return { has24h: true, has48h: true, has5d: true };
+  const avail = _camAvail[cam];
+  if (!avail) return { has24h: false, has48h: false, has5d: false };
+  const ageH = (Date.now() - avail.oldestMs) / 3600000;
+  return { has24h: ageH >= 24, has48h: ageH >= 48, has5d: avail.days.size >= 5 };
+}
+
+function applyCamButtons() {
+  const summitBtn = document.getElementById('summitTimelapseButton');
+  if (summitBtn) summitBtn.style.display = camCapabilities('summit').has24h ? '' : 'none';
+}
+
+async function updateCamAvailability() {
+  try {
+    const dRes = await fetch('frames/index.json?t=' + Date.now());
+    if (!dRes.ok) return;
+    const dates = await dRes.json();
+    const results = await Promise.all(dates.map(async date => {
+      try {
+        const r = await fetch(`frames/${date}/manifest.json?t=${Date.now()}`);
+        return r.ok ? { date, manifest: await r.json() } : null;
+      } catch { return null; }
+    }));
+    const perCam = {};
+    for (const entry of results) {
+      if (!entry) continue;
+      for (const [cam, times] of Object.entries(entry.manifest)) {
+        if (cam === 'date' || !Array.isArray(times) || !times.length) continue;
+        if (!perCam[cam]) perCam[cam] = { days: new Set(), oldestMs: Infinity };
+        perCam[cam].days.add(entry.date);
+        for (const t of times) {
+          const [hh, mm] = t.split('-');
+          const ms = new Date(`${entry.date}T${hh}:${mm}:00Z`).getTime();
+          if (ms < perCam[cam].oldestMs) perCam[cam].oldestMs = ms;
+        }
+      }
+    }
+    _camAvail = perCam;
+    _camAvailLoaded = true;
+    applyCamButtons();
+  } catch {}
+}
+
 async function loadAvailableDates() {
   try {
     const res = await fetchRetry('frames/index.json?t=' + Date.now());
@@ -1823,6 +1876,7 @@ document.getElementById('timelapseEndDate').addEventListener('change', (e) => {
 
 // Always load available dates on page load
 loadAvailableDates();
+updateCamAvailability();
 
 // Lodge timelapse animation logic
 let _lodgeAnimationFrames = [];
@@ -2053,7 +2107,19 @@ function openTimelapsePopup(e, cam) {
   _recentCounts = { recent24: null, recent48: null };
   document.getElementById('tlPopupTitle').innerHTML =
     'View a ' + (CAM_LABELS[_activeCam] || _activeCam) + ' timelapse of…';
-  setTimelapseMode(_tlMode);
+  // Hide modes this cam doesn't have enough history for yet. For Lodge, all
+  // three always pass. For Summit, modes unlock as capture accumulates.
+  const cap = camCapabilities(_activeCam);
+  const modeAvail = { recent24: cap.has24h, recent48: cap.has48h, daily: cap.has5d };
+  const availableModes = [];
+  for (const [mode, available] of Object.entries(modeAvail)) {
+    const label = document.querySelector(`.tl-mode[data-mode="${mode}"]`)?.closest('label');
+    if (label) label.style.display = available ? '' : 'none';
+    if (available) availableModes.push(mode);
+  }
+  if (!availableModes.length) return;
+  const chosenMode = availableModes.includes(_tlMode) ? _tlMode : availableModes[0];
+  setTimelapseMode(chosenMode);
   document.getElementById('lodgeDailyToast').style.display = 'flex';
 }
 document.getElementById('lodgeTimelapseButton').addEventListener('click', (e) => openTimelapsePopup(e, 'lodge'));
