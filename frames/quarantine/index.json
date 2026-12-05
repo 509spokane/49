@@ -47,5 +47,12 @@
     "time": "20-01",
     "reason": "JPEG integrity check failed",
     "quarantined_at": "2026-12-05T20:01:03Z"
+  },
+  {
+    "date": "2026-12-05",
+    "cam": "lodge",
+    "time": "20-31",
+    "reason": "JPEG integrity check failed",
+    "quarantined_at": "2026-12-05T20:31:00Z"
   }
 ]
