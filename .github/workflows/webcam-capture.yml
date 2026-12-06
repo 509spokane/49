@@ -39,13 +39,11 @@ jobs:
           TIME=$(date -u +%H-%M)
           TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-          # Each entry: NAME|URL|ENABLED (sunrise/Chair 5 is dormant — the ski49n
-          # URL has been serving a stale frozen frame since Oct 2026; flip to 1
-          # once the camera is live again).
+          # Each entry: NAME|URL|ENABLED
           CAMS=(
             "lodge|https://www.ski49n.com/webcams/lodge.jpg|1"
             "summit|https://www.ski49n.com/webcams/summit.jpg|1"
-            "sunrise|https://www.ski49n.com/webcams/sunrise.jpg|0"
+            "sunrise|https://www.ski49n.com/webcams/sunrise.jpg|1"
           )
 
           for entry in "${CAMS[@]}"; do
