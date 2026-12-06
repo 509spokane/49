@@ -260,6 +260,17 @@ body {
   background: rgba(0,0,0,0.6); color: #fff; border: none; border-radius: 20px;
   padding: 3px 9px; cursor: pointer; font-size: 10px; font-weight: 600; z-index: 20;
 }
+.cam-from-overlay {
+  position: absolute;
+  bottom: 8px;
+  left: 10px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.6);
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
 .cam-label {
   position: absolute;
   top: 8px;
@@ -693,6 +704,7 @@ body {
     <img src="https://www.ski49n.com/webcams/sunrise.jpg" alt="Chair 5 Webcam" width="1600" height="900" />
   </div>
   <div class="cam-label">Chair 5</div>
+  <div id="sunriseFromOverlay" class="cam-from-overlay" style="display:none;"></div>
 </div>
 </div>
 </div>
@@ -1877,6 +1889,34 @@ document.getElementById('timelapseEndDate').addEventListener('change', (e) => {
 // Always load available dates on page load
 loadAvailableDates();
 updateCamAvailability();
+
+// Chair 5 "From: …" overlay — shown while the ski49n URL keeps serving a
+// stale frozen image (Oct 2026 frame). Workflow probes Last-Modified every
+// 30 min; once that header is within the last 24h, the overlay hides itself.
+async function updateSunriseOverlay() {
+  try {
+    const overlay = document.getElementById('sunriseFromOverlay');
+    if (!overlay) return;
+    const res = await fetch('frames/webcam-status.json?t=' + Date.now());
+    if (!res.ok) return;
+    const s = await res.json();
+    const lm = s.sunrise && s.sunrise.lastModified;
+    if (!lm) return;
+    const lmMs = Date.parse(lm);
+    if (isNaN(lmMs)) return;
+    if ((Date.now() - lmMs) / 3600000 > 24) {
+      const label = new Date(lmMs).toLocaleDateString('en-US', {
+        timeZone: 'America/Los_Angeles',
+        month: 'short', day: 'numeric', year: 'numeric'
+      });
+      overlay.textContent = 'From: ' + label;
+      overlay.style.display = '';
+    } else {
+      overlay.style.display = 'none';
+    }
+  } catch {}
+}
+updateSunriseOverlay();
 
 // Lodge timelapse animation logic
 let _lodgeAnimationFrames = [];
