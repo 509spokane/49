@@ -694,14 +694,14 @@ body {
 </div>
 <div class="section" id="summitSection">
   <div class="cam-img-wrap">
-    <img src="https://www.ski49n.com/webcams/summit.jpg" alt="Summit Webcam" width="1600" height="900" />
+    <img id="summitLiveImage" src="https://www.ski49n.com/webcams/summit.jpg" alt="Summit Webcam" width="1600" height="900" />
   </div>
   <div class="cam-label">Summit</div>
   <button id="summitTimelapseButton" type="button" class="cam-pill" style="top:36px;display:none;">▶ Timelapse</button>
 </div>
 <div class="section">
   <div class="cam-img-wrap">
-    <img src="https://www.ski49n.com/webcams/sunrise.jpg" alt="Chair 5 Webcam" width="1600" height="900" />
+    <img id="sunriseLiveImage" src="https://www.ski49n.com/webcams/sunrise.jpg" alt="Chair 5 Webcam" width="1600" height="900" />
   </div>
   <div class="cam-label">Chair 5</div>
   <div id="sunriseFromOverlay" class="cam-from-overlay" style="display:none;"></div>
@@ -2359,18 +2359,21 @@ function watchWebcam(img) {
 }
 document.querySelectorAll('#webcamSections .section > .cam-img-wrap > img').forEach(watchWebcam);
 
-// Refresh live Lodge image every 5 minutes to ensure it's always fresh
-// (even though captures happen every 30 min, users see the most current image available)
-function refreshLodgeLiveImage() {
-  const img = document.getElementById('lodgeLiveImage');
-  if (img && !document.getElementById('lodgeAnimationContainer').style.display) {
-    // Only refresh if not in timelapse mode
-    img.src = 'https://www.ski49n.com/webcams/lodge.jpg?t=' + Date.now();
+// Refresh live cam images every 5 minutes so phones/laptops don't serve a
+// cached stale frame (especially after a cam has been frozen for weeks).
+function refreshLiveCams() {
+  const t = Date.now();
+  const lodge = document.getElementById('lodgeLiveImage');
+  if (lodge && !document.getElementById('lodgeAnimationContainer').style.display) {
+    lodge.src = 'https://www.ski49n.com/webcams/lodge.jpg?t=' + t;
   }
+  const summit = document.getElementById('summitLiveImage');
+  if (summit) summit.src = 'https://www.ski49n.com/webcams/summit.jpg?t=' + t;
+  const sunrise = document.getElementById('sunriseLiveImage');
+  if (sunrise) sunrise.src = 'https://www.ski49n.com/webcams/sunrise.jpg?t=' + t;
 }
-// Initial refresh and then every 5 minutes
-refreshLodgeLiveImage();
-setInterval(refreshLodgeLiveImage, 5 * 60 * 1000);
+refreshLiveCams();
+setInterval(refreshLiveCams, 5 * 60 * 1000);
 
 // Section ordering
 const SECTION_DEFS = [
