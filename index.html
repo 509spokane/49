@@ -704,6 +704,7 @@ body {
     <img id="sunriseLiveImage" src="https://www.ski49n.com/webcams/sunrise.jpg" alt="Chair 5 Webcam" width="1600" height="900" />
   </div>
   <div class="cam-label">Chair 5</div>
+  <button id="sunriseTimelapseButton" type="button" class="cam-pill" style="top:36px;display:none;">▶ Timelapse</button>
   <div id="sunriseFromOverlay" class="cam-from-overlay" style="display:none;"></div>
 </div>
 </div>
@@ -1803,6 +1804,8 @@ function camCapabilities(cam) {
 function applyCamButtons() {
   const summitBtn = document.getElementById('summitTimelapseButton');
   if (summitBtn) summitBtn.style.display = camCapabilities('summit').has24h ? '' : 'none';
+  const sunriseBtn = document.getElementById('sunriseTimelapseButton');
+  if (sunriseBtn) sunriseBtn.style.display = camCapabilities('sunrise').has24h ? '' : 'none';
 }
 
 async function updateCamAvailability() {
@@ -2165,6 +2168,8 @@ function openTimelapsePopup(e, cam) {
 document.getElementById('lodgeTimelapseButton').addEventListener('click', (e) => openTimelapsePopup(e, 'lodge'));
 const _summitTlBtn = document.getElementById('summitTimelapseButton');
 if (_summitTlBtn) _summitTlBtn.addEventListener('click', (e) => openTimelapsePopup(e, 'summit'));
+const _sunriseTlBtn = document.getElementById('sunriseTimelapseButton');
+if (_sunriseTlBtn) _sunriseTlBtn.addEventListener('click', (e) => openTimelapsePopup(e, 'sunrise'));
 
 function closeDailyToast() {
   const toast = document.getElementById('lodgeDailyToast');
