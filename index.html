@@ -1008,12 +1008,22 @@ let _forecastPeriods = [];
 function highlightForecastText(text) {
   const escape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const matches = [];
-  // snow / snowfall / snowing / snowy / snowflakes
+  // Snow phrases first (longest / most specific wins over bare "snow"):
+  //   "chance of snow" / "slight chance of snow"
+  //   "snow likely"
+  //   "snow accumulation" / "new snow accumulation of"
+  //   "snow showers"
+  const snowPhraseRe = /\b(?:(?:slight\s+)?chance\s+of\s+snow(?:\s+showers?)?|snow\s+likely|(?:new\s+|total\s+(?:daytime\s+|nighttime\s+)?)?snow\s+accumulation(?:\s+of)?|snow\s+showers?)\b/gi;
+  for (const m of text.matchAll(snowPhraseRe)) {
+    matches.push({ start: m.index, end: m.index + m[0].length, cls: 'fc-inch-snow' });
+  }
+  // Bare snow / snowfall / snowing / snowy / snowflakes
   for (const m of text.matchAll(/\bsnow(?:fall|ing|y|flakes?)?\b/gi)) {
     matches.push({ start: m.index, end: m.index + m[0].length, cls: 'fc-inch-snow' });
   }
-  // amount + inch(es): "3 inches", "2 to 4 inches", "around 3 inches", "less than an inch", "a few inches", etc.
-  const inchRe = /\b(?:(?:less than|around|up to|about|roughly|approximately)\s+)?(?:\d+(?:\.\d+)?(?:\s+to\s+\d+(?:\.\d+)?)?|an|half\s+an|a\s+half|a\s+quarter|a\s+tenth|a\s+couple(?:\s+of)?|a\s+few|several)\s+inch(?:es)?\b/gi;
+  // amount + inch(es): "3 inches", "2 to 4 inches", "around 3 inches",
+  // "less than an inch", "a few inches", "a tenth of an inch", etc.
+  const inchRe = /\b(?:(?:less than|around|up to|about|roughly|approximately)\s+)?(?:\d+(?:\.\d+)?(?:\s+to\s+\d+(?:\.\d+)?)?|an|half\s+an|a\s+half|a\s+quarter|a\s+tenth|a\s+couple(?:\s+of)?|a\s+few|several)\s+(?:of\s+an\s+)?inch(?:es)?\b/gi;
   for (const m of text.matchAll(inchRe)) {
     matches.push({ start: m.index, end: m.index + m[0].length, cls: 'fc-inch' });
   }
@@ -1026,8 +1036,8 @@ function highlightForecastText(text) {
   }
   // Rename the snow-tagged entries now that overlaps are resolved
   matches.forEach(m => { if (m.cls === 'fc-inch-snow') m.cls = 'fc-snow'; });
-  // Sort by start; drop any overlap (earlier wins)
-  matches.sort((a, b) => a.start - b.start);
+  // Sort by start; longer match wins on ties so phrase beats bare "snow"
+  matches.sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
   const kept = [];
   for (const m of matches) {
     if (kept.length && m.start < kept[kept.length - 1].end) continue;
