@@ -196,6 +196,24 @@ body {
   height: 100%; width: var(--lodge-prog, 0%);
   background: #fff; transition: width 0.4s linear;
 }
+/* Big "Sat 10:30 AM" overlay shown only during timelapse playback. */
+#lodgeAnimationContainer { container-type: inline-size; }
+.tl-overlay {
+  position: absolute;
+  left: 4%;
+  bottom: 4%;
+  width: 92%;
+  text-align: left;
+  pointer-events: none;
+  color: #e5e7eb;
+  opacity: 0.65;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+  font-size: clamp(14px, 5.8cqw, 32px);
+  z-index: 14;
+}
 /* In portrait fullscreen the image was rotated 90° CW so the viewer turns
    their phone CCW to watch. The strip moves to the LEFT edge of the physical
    phone (= the BOTTOM edge from the viewer's perspective) and the fill grows
@@ -641,7 +659,22 @@ body {
 
 <div id="secw-webcams">
 <div style="margin:0 10px 6px;">
-  <span class="sec-hdr">Webcams</span>
+  <span class="sec-hdr">Webcams<a href="#" id="posePhotoLink" class="sec-src" style="text-decoration:underline;color:#64748b;">Pose for a photo</a></span>
+</div>
+<!-- Pose-for-a-photo popup -->
+<div id="poseToast" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:1000;align-items:center;justify-content:center;padding:16px;">
+  <div style="position:relative;background:#fff;color:#1f2937;border-radius:12px;padding:16px 18px 18px;font-size:15px;line-height:1.55;width:100%;max-width:380px;box-shadow:0 10px 30px rgba(0,0,0,0.2);">
+    <button id="poseToastClose" type="button" aria-label="Close" style="position:absolute;top:8px;right:10px;background:transparent;color:#334155;border:none;font-size:22px;line-height:1;padding:4px 8px;cursor:pointer;">×</button>
+    <div style="font-weight:700;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#111;margin-bottom:10px;padding-right:28px;">Pose for a webcam photo</div>
+    <div>
+      Pose in front of a webcam at any 10-min mark (10:00, 10:10, 10:20, etc.) then check:
+      <ul style="margin:8px 0 0;padding-left:18px;">
+        <li><a href="https://www.ski49n.com/webcams/lodge.jpg" target="_blank" style="color:#2563eb;text-decoration:none;">Lodge</a></li>
+        <li><a href="https://www.ski49n.com/webcams/summit.jpg" target="_blank" style="color:#2563eb;text-decoration:none;">Summit</a></li>
+        <li><a href="https://www.ski49n.com/webcams/sunrise.jpg" target="_blank" style="color:#2563eb;text-decoration:none;">Chair 5</a></li>
+      </ul>
+    </div>
+  </div>
 </div>
 <!-- Webcam sections -->
 <div id="webcamSections">
@@ -657,8 +690,9 @@ body {
     <div id="lodgeTapPause" style="position:absolute;top:25%;left:30%;width:40%;height:75%;z-index:13;cursor:pointer;"><div id="lodgeCtrlPauseIcon" class="lodge-ctrl-icon"><svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></div></div>
     <div id="lodgeTapFwd" style="position:absolute;top:25%;left:70%;width:30%;height:75%;z-index:13;cursor:pointer;"><div class="lodge-ctrl-icon"><svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><path d="M6 18l8.5-6L6 6v12zm10-12v12h2V6z"/></svg></div></div>
     <div id="lodgeTimeLabel" class="lodge-time-label">
-      <span id="lodgeAnimationTime"></span> <span style="float:right;"><span id="lodgeFrameCount">0</span>/<span id="lodgeFrameTotal">0</span></span>
+      <span style="float:right;"><span id="lodgeFrameCount">0</span>/<span id="lodgeFrameTotal">0</span></span>
     </div>
+    <div id="lodgeAnimationOverlay" class="tl-overlay"></div>
     <div id="lodgeProgressTrack" class="lodge-prog-track">
       <div id="lodgeProgressBar" class="lodge-prog-fill"></div>
     </div>
@@ -2246,8 +2280,15 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeDailyToast();
     closeForecastDetail();
+    closePoseToast();
   }
 });
+
+function openPoseToast() { document.getElementById('poseToast').style.display = 'flex'; }
+function closePoseToast() { document.getElementById('poseToast').style.display = 'none'; }
+document.getElementById('posePhotoLink').addEventListener('click', (e) => { e.preventDefault(); openPoseToast(); });
+document.getElementById('poseToastClose').addEventListener('click', closePoseToast);
+document.getElementById('poseToast').addEventListener('click', (e) => { if (e.target.id === 'poseToast') closePoseToast(); });
 
 document.getElementById('noaaForecastLink').addEventListener('click', (e) => {
   e.preventDefault();
@@ -2317,12 +2358,9 @@ function showLodgeFrame(instant) {
   }
 
   const utcDate = new Date(`${date}T${hh}:${mm}:00Z`);
-  const pacificStr = utcDate.toLocaleString('en-US', {
-    timeZone: 'America/Los_Angeles',
-    weekday: 'short', month: 'short', day: 'numeric',
-    hour: 'numeric', minute: '2-digit', hour12: true
-  }).replace(/^(\w+) /, '$1, ');
-  document.getElementById('lodgeAnimationTime').textContent = pacificStr;
+  const weekday = utcDate.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' });
+  const timeStr = utcDate.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', hour12: true });
+  document.getElementById('lodgeAnimationOverlay').textContent = `${weekday} ${timeStr}`;
   document.getElementById('lodgeFrameCount').textContent = _lodgeAnimationIndex + 1;
   document.getElementById('lodgeProgressBar').style.setProperty('--lodge-prog', Math.round((_lodgeAnimationIndex + 1) / frames.length * 100) + '%');
 }
