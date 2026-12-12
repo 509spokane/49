@@ -684,19 +684,18 @@ body {
       <button type="button" class="pose-cam-btn" data-cam="summit" style="flex:1;padding:8px 6px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:14px;font-weight:600;color:#1f2937;cursor:pointer;">Summit</button>
       <button type="button" class="pose-cam-btn" data-cam="sunrise" style="flex:1;padding:8px 6px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:14px;font-weight:600;color:#1f2937;cursor:pointer;">Chair 5</button>
     </div>
-    <div id="poseStage" style="position:relative;border-radius:12px;overflow:hidden;background:#0f172a;aspect-ratio:16/9;margin-bottom:10px;">
-      <img id="poseBgImg" alt="Recent webcam shot" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;" />
-      <!-- top-left: frame timestamp -->
+    <div id="poseStage" style="position:relative;border-radius:12px 12px 0 0;overflow:hidden;background:#0f172a;aspect-ratio:16/9;">
+      <img id="poseBgImg" alt="Recent webcam shot" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:opacity 0.15s ease;" />
+      <div id="poseFlash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity 0.15s ease;"></div>
       <div id="poseFrameCaption" style="position:absolute;top:8px;left:10px;font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.8),0 0 2px rgba(0,0,0,0.7);pointer-events:none;letter-spacing:0.02em;">—</div>
-      <!-- centered countdown card -->
-      <div id="poseCountdownCard" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,0.55);color:#fff;border-radius:10px;padding:10px 14px;text-align:center;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);pointer-events:none;">
-        <div id="poseCountdownLabel" style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:rgba(255,255,255,0.8);font-weight:700;">Next photo in</div>
-        <div id="poseCountdown" style="font-size:52px;font-weight:800;letter-spacing:-0.02em;line-height:1.02;margin-top:2px;font-variant-numeric:tabular-nums;">—:—</div>
-        <div id="poseCountdownSub" style="font-size:12.5px;color:rgba(255,255,255,0.85);margin-top:2px;">at —</div>
-      </div>
-      <!-- arrow buttons -->
+      <button id="poseReturnLatest" type="button" style="position:absolute;top:8px;right:10px;background:rgba(15,23,42,0.75);color:#fff;border:none;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;display:none;">↩ Return to latest</button>
       <button id="poseArrowPrev" type="button" aria-label="Older photo" style="position:absolute;top:50%;left:6px;transform:translateY(-50%);background:rgba(15,23,42,0.55);color:#fff;border:none;border-radius:50%;width:38px;height:38px;font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;">◀</button>
       <button id="poseArrowNext" type="button" aria-label="Newer photo" style="position:absolute;top:50%;right:6px;transform:translateY(-50%);background:rgba(15,23,42,0.55);color:#fff;border:none;border-radius:50%;width:38px;height:38px;font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;">▶</button>
+    </div>
+    <div id="poseCountdownBand" style="background:#f1f5f9;border-radius:0 0 12px 12px;padding:10px 12px;margin-bottom:10px;display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap;">
+      <span id="poseCountdownLabel" style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:#64748b;font-weight:700;">Next photo in</span>
+      <span id="poseCountdown" style="font-size:28px;font-weight:800;letter-spacing:-0.02em;color:#0f172a;font-variant-numeric:tabular-nums;line-height:1;">—:—</span>
+      <span id="poseCountdownSub" style="font-size:12.5px;color:#475569;">at —</span>
     </div>
     <div id="poseSaveHint" style="font-size:12.5px;color:#475569;line-height:1.5;">
       To save a photo: <strong>press &amp; hold</strong> it (iPhone / Android) or <strong>right-click</strong> (computer), then choose <em>Save Image</em>. Or <a id="poseResultDownload" href="#" target="_blank" style="color:#2563eb;text-decoration:underline;">open the full-size version</a>.
@@ -2331,7 +2330,10 @@ function utcDay(d) {
 }
 async function loadPoseFrames(cam) {
   const now = new Date();
-  const dates = [utcDay(now), utcDay(new Date(now.getTime() - 86400000))];
+  const dates = [];
+  for (let i = 0; i < 7; i++) {
+    dates.push(utcDay(new Date(now.getTime() - i * 86400000)));
+  }
   const frames = [];
   for (const date of dates) {
     try {
@@ -2345,10 +2347,18 @@ async function loadPoseFrames(cam) {
     } catch (e) { /* ignore */ }
   }
   frames.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const prevLatestKey = (_poseFramesByCam[cam] || [])[0];
   _poseFramesByCam[cam] = frames;
   if (cam === _poseSelectedCam) {
-    _poseIndex = 0;
-    renderPoseFrame();
+    // If we were on latest, stay on (the new) latest; otherwise preserve the frame they were looking at
+    if (_poseIndex === 0) {
+      renderPoseFrame();
+    } else {
+      // Try to keep the same frame in view after the list grew
+      const current = prevLatestKey && (_poseFramesByCam[cam] || [])[_poseIndex];
+      // Simplest: just re-render at the current index clamped
+      renderPoseFrame();
+    }
   }
 }
 function frameLabel(f, index) {
@@ -2366,12 +2376,14 @@ function renderPoseFrame() {
   const caption = document.getElementById('poseFrameCaption');
   const prev = document.getElementById('poseArrowPrev');
   const next = document.getElementById('poseArrowNext');
+  const ret = document.getElementById('poseReturnLatest');
   const dl = document.getElementById('poseResultDownload');
   if (!frames.length) {
     img.removeAttribute('src');
     caption.textContent = 'Loading…';
     prev.style.opacity = '0.4'; prev.disabled = true;
     next.style.opacity = '0.4'; next.disabled = true;
+    ret.style.display = 'none';
     if (dl) dl.removeAttribute('href');
     return;
   }
@@ -2385,7 +2397,23 @@ function renderPoseFrame() {
   next.disabled = atNewest;
   prev.style.opacity = atOldest ? '0.4' : '1';
   next.style.opacity = atNewest ? '0.4' : '1';
+  ret.style.display = atNewest ? 'none' : 'block';
   if (dl) dl.href = f.url;
+}
+function flashPoseStage() {
+  const flash = document.getElementById('poseFlash');
+  const img = document.getElementById('poseBgImg');
+  if (!flash) return;
+  flash.style.transition = 'opacity 0.1s ease';
+  img.style.transition = 'opacity 0.1s ease';
+  flash.style.opacity = '1';
+  img.style.opacity = '0';
+  setTimeout(() => {
+    flash.style.transition = 'opacity 0.5s ease';
+    img.style.transition = 'opacity 0.5s ease';
+    flash.style.opacity = '0';
+    img.style.opacity = '1';
+  }, 180);
 }
 function updatePoseCamButtons() {
   document.querySelectorAll('.pose-cam-btn').forEach(btn => {
@@ -2401,6 +2429,12 @@ function clearPoseRefreshTimers() {
 }
 function scheduleFrameRefresh(targetMs) {
   clearPoseRefreshTimers();
+  // Flash the image at the moment the countdown hits 0 (if user is on latest)
+  const flashT = setTimeout(() => {
+    if (document.getElementById('poseToast').style.display !== 'flex') return;
+    if (_poseIndex === 0) flashPoseStage();
+  }, Math.max(0, targetMs - Date.now()));
+  _poseRefreshTimers.push(flashT);
   // Frames get committed ~60-120s after the mark; try at +90s, +150s, +210s
   [90000, 150000, 210000].forEach(delay => {
     const t = setTimeout(() => {
@@ -2472,6 +2506,11 @@ document.getElementById('poseArrowPrev').addEventListener('click', (e) => {
 document.getElementById('poseArrowNext').addEventListener('click', (e) => {
   e.stopPropagation();
   if (_poseIndex > 0) { _poseIndex -= 1; renderPoseFrame(); }
+});
+document.getElementById('poseReturnLatest').addEventListener('click', (e) => {
+  e.stopPropagation();
+  _poseIndex = 0;
+  renderPoseFrame();
 });
 updatePoseCamButtons();
 
