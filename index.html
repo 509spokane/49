@@ -235,6 +235,16 @@ body {
     transform: rotate(90deg);
     box-sizing: border-box;
   }
+  /* Big "Sat 10:30 AM" overlay, rotated 90° CW so it reads correctly after
+     the user turns the phone CCW to watch the landscape timelapse. */
+  #lodgeAnimationContainer.fullscreen > .tl-overlay {
+    bottom: auto; right: auto;
+    left: 50px; top: 8px;
+    width: calc(100vh - 16px);
+    transform-origin: top left;
+    transform: rotate(90deg);
+    box-sizing: border-box;
+  }
 }
 
 /* Forecast detail popup highlights */
@@ -2357,7 +2367,11 @@ function showLodgeFrame(instant) {
     imgB.src = src;
   }
 
-  const utcDate = new Date(`${date}T${hh}:${mm}:00Z`);
+  // Round minute down to the nearest 10 so a capture at 10:31 reads as 10:30
+  // (the cams publish fresh frames on the 10-min mark; our save time drifts
+  // a minute or two behind, which we don't want to surface to viewers).
+  const mmRounded = String(Math.floor(parseInt(mm, 10) / 10) * 10).padStart(2, '0');
+  const utcDate = new Date(`${date}T${hh}:${mmRounded}:00Z`);
   const weekday = utcDate.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' });
   const timeStr = utcDate.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', hour12: true });
   document.getElementById('lodgeAnimationOverlay').textContent = `${weekday} ${timeStr}`;
