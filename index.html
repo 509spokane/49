@@ -676,6 +676,10 @@ body {
         <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="daily" value="daily" style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">multiple days</label>
       </div>
       <div id="lodgeDailyToastText" style="text-align:center;font-size:14px;color:#334155;white-space:pre-line;"></div>
+      <label id="tlSkipDarkRow" style="display:none;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-size:13px;color:#334155;cursor:pointer;">
+        <input type="checkbox" id="tlSkipDark" style="accent-color:#2563eb;width:16px;height:16px;cursor:pointer;">
+        Skip dark hours
+      </label>
       <input type="hidden" id="recentDuration" value="0.5">
       <div id="tlRecentOptions" style="display:none;"></div>
       <div id="tlDailyOptions" style="display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;margin-top:16px;font-size:15px;">
@@ -2027,6 +2031,33 @@ document.addEventListener('fullscreenchange', () => {
 
 const MODE_HOURS = { recent24: 24, recent48: 48 };
 
+// Pacific daytime ≈ 7 AM–5 PM = 15:00–01:00 UTC (spans midnight UTC).
+// A frame is "dark" when its UTC hour sits outside that window.
+function isDarkTime(time) {
+  const [hh, mm] = time.split('-').map(Number);
+  const mins = hh * 60 + mm;
+  return !(mins >= 15 * 60 || mins < 1 * 60);
+}
+
+// Skip dark-hour frames but keep a couple (first + last of each night run)
+// so playback still shows time passing overnight.
+function filterSkipDark(frames) {
+  const out = [];
+  let nightRun = [];
+  const flush = () => {
+    if (!nightRun.length) return;
+    if (nightRun.length <= 2) out.push(...nightRun);
+    else out.push(nightRun[0], nightRun[nightRun.length - 1]);
+    nightRun = [];
+  };
+  for (const f of frames) {
+    if (isDarkTime(f.time)) nightRun.push(f);
+    else { flush(); out.push(f); }
+  }
+  flush();
+  return out;
+}
+
 async function loadTimelapseFrames(mode) {
   const cacheBust = '?t=' + Date.now();
   const idxRes = await fetchRetry('frames/index.json' + cacheBust);
@@ -2076,6 +2107,11 @@ async function loadTimelapseFrames(mode) {
       if (best) allFrames.push({ date, time: best });
     }
   }
+  // Skip-dark filter only applies to the recent-hours modes (daily mode is
+  // already noon-of-each-day).
+  if (hours && document.getElementById('tlSkipDark')?.checked) {
+    return filterSkipDark(allFrames);
+  }
   return allFrames;
 }
 
@@ -2098,6 +2134,7 @@ function setTimelapseMode(mode) {
   const isRecent = mode in MODE_HOURS;
   document.getElementById('tlRecentOptions').style.display = isRecent ? 'grid' : 'none';
   document.getElementById('tlDailyOptions').style.display = mode === 'daily' ? 'grid' : 'none';
+  document.getElementById('tlSkipDarkRow').style.display = isRecent ? 'flex' : 'none';
   if (mode === 'daily' && _availableDates.length) {
     // Always jump the end date to today (= most recent captured date).
     document.getElementById('timelapseEndDate').value = _availableDates[_availableDates.length - 1];
@@ -2115,7 +2152,10 @@ function setTimelapseMode(mode) {
 function updateTimelapseText() {
   let text;
   if (_tlMode in MODE_HOURS) {
-    text = `Every webcam image from the last ${MODE_HOURS[_tlMode]}hrs,\nincluding nighttime.`;
+    const skip = document.getElementById('tlSkipDark')?.checked;
+    text = skip
+      ? `Daylight webcam images from the last ${MODE_HOURS[_tlMode]}hrs,\nwith a couple of dark frames between.`
+      : `Every webcam image from the last ${MODE_HOURS[_tlMode]}hrs,\nday and night.`;
   } else {
     text = 'One image per day across the selected dates.';
   }
@@ -2149,6 +2189,16 @@ document.querySelectorAll('.tl-mode').forEach(b => b.addEventListener('change', 
   document.getElementById(id).addEventListener('change', updateTimelapseEstimate));
 ['timelapseDuration', 'recentDuration'].forEach(id =>
   document.getElementById(id).addEventListener('input', updateTimelapseEstimate));
+document.getElementById('tlSkipDark').addEventListener('change', () => {
+  _recentCounts = { recent24: null, recent48: null };
+  updateTimelapseText();
+  updateTimelapseEstimate();
+  if (_tlMode in MODE_HOURS) {
+    loadTimelapseFrames(_tlMode)
+      .then(frames => { _recentCounts[_tlMode] = frames.length; updateTimelapseEstimate(); })
+      .catch(() => { _recentCounts[_tlMode] = 0; updateTimelapseEstimate(); });
+  }
+});
 
 let _resumeAfterSettings = false;
 
