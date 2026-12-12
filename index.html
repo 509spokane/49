@@ -678,13 +678,26 @@ body {
   <div style="position:relative;background:#fff;color:#1f2937;border-radius:12px;padding:16px 18px 18px;font-size:15px;line-height:1.55;width:100%;max-width:380px;box-shadow:0 10px 30px rgba(0,0,0,0.2);">
     <button id="poseToastClose" type="button" aria-label="Close" style="position:absolute;top:8px;right:10px;background:transparent;color:#334155;border:none;font-size:22px;line-height:1;padding:4px 8px;cursor:pointer;">×</button>
     <div style="font-weight:700;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#111;margin-bottom:10px;padding-right:28px;">Pose for a webcam photo</div>
-    <div>
-      Pose in front of a webcam at any 10-min mark (10:00, 10:10, 10:20, etc.) then check:
-      <ul style="margin:8px 0 0;padding-left:18px;">
-        <li><a href="https://www.ski49n.com/webcams/lodge.jpg" target="_blank" style="color:#2563eb;text-decoration:none;">Lodge</a></li>
-        <li><a href="https://www.ski49n.com/webcams/summit.jpg" target="_blank" style="color:#2563eb;text-decoration:none;">Summit</a></li>
-        <li><a href="https://www.ski49n.com/webcams/sunrise.jpg" target="_blank" style="color:#2563eb;text-decoration:none;">Chair 5</a></li>
-      </ul>
+    <div style="font-size:13.5px;color:#334155;margin-bottom:10px;">Stand in front of a cam, I'll take your pic at the next 10-min mark.</div>
+    <div style="display:flex;gap:6px;margin-bottom:12px;" id="poseCamPicker">
+      <button type="button" class="pose-cam-btn" data-cam="lodge" style="flex:1;padding:8px 6px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:14px;font-weight:600;color:#1f2937;cursor:pointer;">Lodge</button>
+      <button type="button" class="pose-cam-btn" data-cam="summit" style="flex:1;padding:8px 6px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:14px;font-weight:600;color:#1f2937;cursor:pointer;">Summit</button>
+      <button type="button" class="pose-cam-btn" data-cam="sunrise" style="flex:1;padding:8px 6px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:14px;font-weight:600;color:#1f2937;cursor:pointer;">Chair 5</button>
+    </div>
+    <div id="poseCountdownBox" style="text-align:center;padding:14px 8px 10px;background:#f1f5f9;border-radius:10px;margin-bottom:12px;">
+      <div id="poseCountdownLabel" style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;font-weight:700;">Next photo in</div>
+      <div id="poseCountdown" style="font-size:44px;font-weight:800;letter-spacing:-0.02em;line-height:1.05;color:#0f172a;margin-top:2px;font-variant-numeric:tabular-nums;">—:—</div>
+      <div id="poseCountdownSub" style="font-size:12.5px;color:#475569;margin-top:2px;">at —</div>
+    </div>
+    <div id="poseResultWrap" style="display:none;">
+      <div id="poseResultLabel" style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;font-weight:700;margin-bottom:6px;">Latest shot</div>
+      <div style="position:relative;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:16/9;">
+        <img id="poseResultImg" alt="Latest webcam shot" style="width:100%;height:100%;object-fit:cover;display:block;" />
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12.5px;color:#475569;">
+        <span id="poseResultMeta">—</span>
+        <a id="poseResultDownload" href="#" target="_blank" style="color:#2563eb;text-decoration:underline;">Open full size</a>
+      </div>
     </div>
   </div>
 </div>
@@ -2296,11 +2309,115 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-function openPoseToast() { document.getElementById('poseToast').style.display = 'flex'; }
-function closePoseToast() { document.getElementById('poseToast').style.display = 'none'; }
+const POSE_CAM_URLS = {
+  lodge: 'https://www.ski49n.com/webcams/lodge.jpg',
+  summit: 'https://www.ski49n.com/webcams/summit.jpg',
+  sunrise: 'https://www.ski49n.com/webcams/sunrise.jpg',
+};
+const POSE_CAM_LABELS = { lodge: 'Lodge', summit: 'Summit', sunrise: 'Chair 5' };
+let _poseSelectedCam = 'lodge';
+let _poseTimer = null;
+let _poseResultFetchTimer = null;
+let _poseCurrentTargetMs = 0;
+
+function nextTenMinMarkMs(fromMs) {
+  // next UTC multiple of 10 min strictly after fromMs
+  const period = 10 * 60 * 1000;
+  return Math.floor(fromMs / period) * period + period;
+}
+function formatPacificTime(ms) {
+  return new Date(ms).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', hour12: true });
+}
+function updatePoseCamButtons() {
+  document.querySelectorAll('.pose-cam-btn').forEach(btn => {
+    const selected = btn.dataset.cam === _poseSelectedCam;
+    btn.style.background = selected ? '#0f172a' : '#fff';
+    btn.style.color = selected ? '#fff' : '#1f2937';
+    btn.style.borderColor = selected ? '#0f172a' : '#cbd5e1';
+  });
+}
+function showPoseResult(cam, targetMs) {
+  const wrap = document.getElementById('poseResultWrap');
+  const img = document.getElementById('poseResultImg');
+  const meta = document.getElementById('poseResultMeta');
+  const dl = document.getElementById('poseResultDownload');
+  const label = document.getElementById('poseResultLabel');
+  const bust = targetMs + '-' + Date.now();
+  const url = POSE_CAM_URLS[cam] + '?t=' + bust;
+  img.src = url;
+  dl.href = url;
+  meta.textContent = POSE_CAM_LABELS[cam] + ' at ' + formatPacificTime(targetMs);
+  label.textContent = 'Latest shot';
+  wrap.style.display = '';
+}
+function scheduleResultRefresh(cam, targetMs) {
+  // Clear old refresh timer
+  if (_poseResultFetchTimer) { clearTimeout(_poseResultFetchTimer); _poseResultFetchTimer = null; }
+  // Wait ~15s after the mark for the cam to publish, then refresh.
+  // Refresh again at +25s, +40s in case of upload lag.
+  const schedule = [15000, 25000, 40000];
+  schedule.forEach(delay => {
+    setTimeout(() => {
+      // Only refresh if popup still open and this is still the current target
+      if (document.getElementById('poseToast').style.display === 'flex' && _poseCurrentTargetMs === targetMs) {
+        showPoseResult(cam, targetMs);
+      }
+    }, Math.max(0, (targetMs + delay) - Date.now()));
+  });
+}
+function poseTick() {
+  const now = Date.now();
+  const target = nextTenMinMarkMs(now);
+  const countdownEl = document.getElementById('poseCountdown');
+  const labelEl = document.getElementById('poseCountdownLabel');
+  const subEl = document.getElementById('poseCountdownSub');
+  const diff = target - now;
+  if (diff > 0) {
+    const mins = Math.floor(diff / 60000);
+    const secs = Math.floor((diff % 60000) / 1000);
+    countdownEl.textContent = mins + ':' + String(secs).padStart(2, '0');
+    labelEl.textContent = 'Next photo in';
+    subEl.textContent = 'at ' + formatPacificTime(target);
+    // If we crossed to a new target, arm the result fetch
+    if (target !== _poseCurrentTargetMs) {
+      _poseCurrentTargetMs = target;
+      scheduleResultRefresh(_poseSelectedCam, target);
+    }
+  }
+}
+function openPoseToast() {
+  document.getElementById('poseToast').style.display = 'flex';
+  _poseCurrentTargetMs = 0; // force re-arm
+  poseTick();
+  if (_poseTimer) clearInterval(_poseTimer);
+  _poseTimer = setInterval(poseTick, 500);
+}
+function closePoseToast() {
+  document.getElementById('poseToast').style.display = 'none';
+  if (_poseTimer) { clearInterval(_poseTimer); _poseTimer = null; }
+  if (_poseResultFetchTimer) { clearTimeout(_poseResultFetchTimer); _poseResultFetchTimer = null; }
+  // Hide the result so a reopen starts clean
+  document.getElementById('poseResultWrap').style.display = 'none';
+  _poseCurrentTargetMs = 0;
+}
 document.getElementById('posePhotoLink').addEventListener('click', (e) => { e.preventDefault(); openPoseToast(); });
 document.getElementById('poseToastClose').addEventListener('click', closePoseToast);
 document.getElementById('poseToast').addEventListener('click', (e) => { if (e.target.id === 'poseToast') closePoseToast(); });
+document.querySelectorAll('.pose-cam-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    _poseSelectedCam = btn.dataset.cam;
+    updatePoseCamButtons();
+    // If an image is already showing from a past tick, swap it to the new cam at the same target
+    if (_poseCurrentTargetMs && Date.now() > _poseCurrentTargetMs + 10000) {
+      showPoseResult(_poseSelectedCam, _poseCurrentTargetMs);
+    }
+    // Re-arm the fetch schedule so when the next mark hits, the new cam gets refreshed
+    if (_poseCurrentTargetMs > Date.now()) {
+      scheduleResultRefresh(_poseSelectedCam, _poseCurrentTargetMs);
+    }
+  });
+});
+updatePoseCamButtons();
 
 document.getElementById('noaaForecastLink').addEventListener('click', (e) => {
   e.preventDefault();
