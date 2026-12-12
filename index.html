@@ -2031,12 +2031,13 @@ document.addEventListener('fullscreenchange', () => {
 
 const MODE_HOURS = { recent24: 24, recent48: 48 };
 
-// Pacific daytime ≈ 7 AM–5 PM = 15:00–01:00 UTC (spans midnight UTC).
-// A frame is "dark" when its UTC hour sits outside that window.
+// Pacific daytime window ≈ 7:00 AM–4:30 PM = 15:00–00:30 UTC (spans midnight UTC).
+// These bounds are tuned for current (late Dec) sunrise/sunset; revisit mid-Jan.
+// A frame is "dark" when its UTC time sits outside that window.
 function isDarkTime(time) {
   const [hh, mm] = time.split('-').map(Number);
   const mins = hh * 60 + mm;
-  return !(mins >= 15 * 60 || mins < 1 * 60);
+  return !(mins >= 15 * 60 || mins < 30);
 }
 
 // Skip dark-hour frames but keep a couple (first + last of each night run)
