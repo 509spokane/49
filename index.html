@@ -1818,10 +1818,8 @@ function camCapabilities(cam) {
 function applyCamButtons() {
   const summitBtn = document.getElementById('summitTimelapseButton');
   if (summitBtn) summitBtn.style.display = camCapabilities('summit').has24h ? '' : 'none';
-  // Chair 5 timelapse intentionally kept off for now — frames still accumulate
-  // in the background; re-enable by uncommenting the two lines below.
-  // const sunriseBtn = document.getElementById('sunriseTimelapseButton');
-  // if (sunriseBtn) sunriseBtn.style.display = camCapabilities('sunrise').has24h ? '' : 'none';
+  const sunriseBtn = document.getElementById('sunriseTimelapseButton');
+  if (sunriseBtn) sunriseBtn.style.display = camCapabilities('sunrise').has24h ? '' : 'none';
 }
 
 async function updateCamAvailability() {
