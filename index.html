@@ -2365,7 +2365,8 @@ function frameLabel(f, index) {
   if (!f) return '';
   if (index === 0) return 'Latest';
   const [hh, mm] = f.time.split('-');
-  const d = new Date(`${f.date}T${hh}:${mm}:00Z`);
+  const mmRounded = String(Math.floor(parseInt(mm, 10) / 10) * 10).padStart(2, '0');
+  const d = new Date(`${f.date}T${hh}:${mmRounded}:00Z`);
   const wk = d.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' });
   const t = d.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', hour12: true });
   return `${wk} ${t}`;
