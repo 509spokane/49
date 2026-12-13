@@ -158,9 +158,9 @@ function renderSeason(season) {
     const matches = absGap <= 0.5;
     let resultLine;
     if (matches) {
-      resultLine = `<span class="rc-num">= ${gap >= 0 ? gap.toFixed(1) : '+' + (-gap).toFixed(1)}"</span><span class="rc-lbl">matches — reports line up</span>`;
+      resultLine = `<span class="rc-num">= ${gap >= 0 ? gap.toFixed(1) : '+' + (-gap).toFixed(1)}"</span><span class="rc-lbl">matches — nothing has melted or settled</span>`;
     } else if (gap > 0) {
-      resultLine = `<span class="rc-num">= ${gap.toFixed(1)}"</span><span class="rc-lbl">missing (settling, melt, or over-reported new snow)</span>`;
+      resultLine = `<span class="rc-num">= ${gap.toFixed(1)}"</span><span class="rc-lbl">must have melted or settled (if both numbers are right)</span>`;
     } else {
       resultLine = `<span class="rc-num">= +${(-gap).toFixed(1)}"</span><span class="rc-lbl">extra on the ground than the new-snow totals explain</span>`;
     }
@@ -169,7 +169,7 @@ function renderSeason(season) {
       <div class="rc-row"><span class="rc-num">− ${depth.toFixed(0)}"</span><span class="rc-lbl">summit depth right now</span></div>
       <hr class="rc-divider">
       <div class="rc-row rc-result${matches ? ' match' : ''}">${resultLine}</div>
-      <p class="rc-note">The two numbers come from the same morning report. Today's depth should roughly equal yesterday's depth plus the new snow they just reported; the running gap is how much settled or melted off since the season started.</p>`;
+      <p class="rc-note">Both numbers are from 49°'s own morning report. If the new-snow totals are honest, that difference is how much snow melted or settled since the season started.</p>`;
     reality.hidden = false;
   } else {
     reality.hidden = true;
@@ -231,25 +231,33 @@ function renderSeason(season) {
     prevDepthByIdx[i] = lastDepth;
     if (d[i].summitDepth != null) lastDepth = d[i].summitDepth;
   }
-  let html = '<tr><th>Date</th><th>New reported</th><th>Depth change</th><th>Day gap</th><th>Cumulative</th><th>Summit depth</th><th>Season gap</th></tr>';
+  let html = '<tr><th>Date</th><th>New reported</th><th>Depth change</th><th>Must have melted</th><th>Cumulative</th><th>Summit depth</th><th>Season melt</th></tr>';
   for (let i = d.length - 1; i >= 0; i--) {
     const r = d[i];
     const prevDepth = prevDepthByIdx[i];
     let depthChangeStr = '<span class="empty">—</span>';
-    let dayGapStr = '<span class="empty">—</span>';
-    let dayGapCls = '';
+    let meltStr = '<span class="empty">—</span>';
+    let meltCls = '';
     if (r.summitDepth != null && prevDepth != null) {
       const dChange = r.summitDepth - prevDepth;
       depthChangeStr = `${dChange >= 0 ? '+' : ''}${dChange.toFixed(1)}"`;
       const gapDay = r.new - dChange;
-      dayGapStr = `${gapDay >= 0 ? '+' : ''}${gapDay.toFixed(1)}"`;
-      dayGapCls = Math.abs(gapDay) <= 0.5 ? 'gap-good' : 'gap-off';
+      if (gapDay > 0.05) {
+        meltStr = `${gapDay.toFixed(1)}"`;
+        meltCls = gapDay <= 0.5 ? 'gap-good' : 'gap-off';
+      } else if (gapDay < -0.05) {
+        meltStr = `+${(-gapDay).toFixed(1)}" extra`;
+        meltCls = 'gap-off';
+      } else {
+        meltStr = '0.0"';
+        meltCls = 'gap-good';
+      }
     }
     const l = r.summitDepth != null ? (r.cumulative - r.summitDepth) : null;
     html += `<tr><td>${dayLabel(r.date)}</td>`
       + `<td>${r.new.toFixed(1)}"</td>`
       + `<td>${depthChangeStr}</td>`
-      + `<td class="${dayGapCls}">${dayGapStr}</td>`
+      + `<td class="${meltCls}">${meltStr}</td>`
       + `<td>${r.cumulative.toFixed(1)}"</td>`
       + `<td>${r.summitDepth != null ? r.summitDepth.toFixed(0) + '"' : '<span class="empty">—</span>'}</td>`
       + `<td>${l != null ? (l >= 0 ? l.toFixed(1) : '+' + (-l).toFixed(1)) + '"' : '<span class="empty">—</span>'}</td></tr>`;
