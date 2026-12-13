@@ -26,6 +26,16 @@ th:first-child, td:first-child { text-align: left; }
 .empty { color: #cbd5e1; }
 tr.future td { color: #94a3b8; }
 .banner { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 16px; }
+.reality { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+.rc-row { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.rc-num { display: inline-block; min-width: 110px; text-align: right; font-size: 28px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; line-height: 1.1; white-space: nowrap; flex-shrink: 0; }
+.rc-lbl { font-size: 13px; color: #475569; }
+.rc-divider { border: none; border-top: 2px solid #cbd5e1; margin: 4px 0 2px; width: 140px; margin-left: 0; }
+.rc-result .rc-num { color: #b45309; }
+.rc-result.match .rc-num { color: #047857; }
+.rc-note { font-size: 12px; color: #64748b; margin: 8px 0 0; line-height: 1.5; }
+td.gap-good { color: #047857; }
+td.gap-off { color: #b45309; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -40,6 +50,7 @@ tr.future td { color: #94a3b8; }
   <div class="card">
     <h2>Season snowfall</h2>
     <p class="note">Each daily total is the first morning 24-hour new-snow number the resort posts. <b>Cumulative</b> adds them up. <b>Summit depth</b> is what the resort reports standing at the summit — the gap below cumulative is settling and melt.</p>
+    <div id="realityCheck" class="reality" hidden></div>
     <div id="seasonSummary" class="status"></div>
     <svg id="seasonChart" viewBox="0 0 480 180" preserveAspectRatio="none" style="display:none;width:100%;height:180px;margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;"></svg>
     <div id="seasonChartLegend" class="note" style="display:none;margin-top:6px;text-align:center;"><span style="color:#0f172a;">■</span> Cumulative reported snowfall &nbsp; <span style="color:#0369a1;">■</span> Summit depth</div>
@@ -140,7 +151,30 @@ function renderSeason(season) {
   const totalCum = latest.cumulative;
   const depths = d.map(x => x.summitDepth).filter(x => x != null);
   const depth = depths.length ? depths[depths.length - 1] : null;
-  const lost = depth != null ? Math.max(0, totalCum - depth) : null;
+  const gap = depth != null ? (totalCum - depth) : null;
+  const reality = document.getElementById('realityCheck');
+  if (depth != null) {
+    const absGap = Math.abs(gap);
+    const matches = absGap <= 0.5;
+    let resultLine;
+    if (matches) {
+      resultLine = `<span class="rc-num">= ${gap >= 0 ? gap.toFixed(1) : '+' + (-gap).toFixed(1)}"</span><span class="rc-lbl">matches — reports line up</span>`;
+    } else if (gap > 0) {
+      resultLine = `<span class="rc-num">= ${gap.toFixed(1)}"</span><span class="rc-lbl">missing (settling, melt, or over-reported new snow)</span>`;
+    } else {
+      resultLine = `<span class="rc-num">= +${(-gap).toFixed(1)}"</span><span class="rc-lbl">extra on the ground than the new-snow totals explain</span>`;
+    }
+    reality.innerHTML = `
+      <div class="rc-row"><span class="rc-num">${totalCum.toFixed(1)}"</span><span class="rc-lbl">new snow reported so far this season</span></div>
+      <div class="rc-row"><span class="rc-num">− ${depth.toFixed(0)}"</span><span class="rc-lbl">summit depth right now</span></div>
+      <hr class="rc-divider">
+      <div class="rc-row rc-result${matches ? ' match' : ''}">${resultLine}</div>
+      <p class="rc-note">The two numbers come from the same morning report. Today's depth should roughly equal yesterday's depth plus the new snow they just reported; the running gap is how much settled or melted off since the season started.</p>`;
+    reality.hidden = false;
+  } else {
+    reality.hidden = true;
+  }
+  const lost = gap != null ? Math.max(0, gap) : null;
   summary.innerHTML = `
     <div><b>${totalCum.toFixed(1)}"</b>reported this season</div>
     <div><b>${depth != null ? depth.toFixed(0) + '"' : '—'}</b>at summit now</div>
@@ -190,10 +224,35 @@ function renderSeason(season) {
     legend.style.display = 'none';
   }
 
-  let html = '<tr><th>Date</th><th>New</th><th>Cumulative</th><th>Summit depth</th><th>Net lost</th></tr>';
-  for (const r of [...d].reverse()) {
-    const l = r.summitDepth != null ? Math.max(0, r.cumulative - r.summitDepth) : null;
-    html += `<tr><td>${dayLabel(r.date)}</td><td>${r.new.toFixed(1)}"</td><td>${r.cumulative.toFixed(1)}"</td><td>${r.summitDepth != null ? r.summitDepth.toFixed(0) + '"' : '<span class="empty">—</span>'}</td><td>${l != null ? l.toFixed(1) + '"' : '<span class="empty">—</span>'}</td></tr>`;
+  // Precompute day-over-day depth change vs reported new
+  const prevDepthByIdx = {};
+  let lastDepth = null;
+  for (let i = 0; i < d.length; i++) {
+    prevDepthByIdx[i] = lastDepth;
+    if (d[i].summitDepth != null) lastDepth = d[i].summitDepth;
+  }
+  let html = '<tr><th>Date</th><th>New reported</th><th>Depth change</th><th>Day gap</th><th>Cumulative</th><th>Summit depth</th><th>Season gap</th></tr>';
+  for (let i = d.length - 1; i >= 0; i--) {
+    const r = d[i];
+    const prevDepth = prevDepthByIdx[i];
+    let depthChangeStr = '<span class="empty">—</span>';
+    let dayGapStr = '<span class="empty">—</span>';
+    let dayGapCls = '';
+    if (r.summitDepth != null && prevDepth != null) {
+      const dChange = r.summitDepth - prevDepth;
+      depthChangeStr = `${dChange >= 0 ? '+' : ''}${dChange.toFixed(1)}"`;
+      const gapDay = r.new - dChange;
+      dayGapStr = `${gapDay >= 0 ? '+' : ''}${gapDay.toFixed(1)}"`;
+      dayGapCls = Math.abs(gapDay) <= 0.5 ? 'gap-good' : 'gap-off';
+    }
+    const l = r.summitDepth != null ? (r.cumulative - r.summitDepth) : null;
+    html += `<tr><td>${dayLabel(r.date)}</td>`
+      + `<td>${r.new.toFixed(1)}"</td>`
+      + `<td>${depthChangeStr}</td>`
+      + `<td class="${dayGapCls}">${dayGapStr}</td>`
+      + `<td>${r.cumulative.toFixed(1)}"</td>`
+      + `<td>${r.summitDepth != null ? r.summitDepth.toFixed(0) + '"' : '<span class="empty">—</span>'}</td>`
+      + `<td>${l != null ? (l >= 0 ? l.toFixed(1) : '+' + (-l).toFixed(1)) + '"' : '<span class="empty">—</span>'}</td></tr>`;
   }
   table.innerHTML = html;
 }
