@@ -740,14 +740,14 @@ body {
         <input type="checkbox" id="tlSkipDark" style="accent-color:#2563eb;width:16px;height:16px;cursor:pointer;">
         Skip dark hours
       </label>
-      <input type="hidden" id="recentDuration" value="0.5">
+      <input type="hidden" id="recentDuration" value="0.25">
       <div id="tlRecentOptions" style="display:none;"></div>
       <div id="tlDailyOptions" style="display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;margin-top:16px;font-size:15px;">
         <label for="timelapseStartDate">Start date</label>
         <select id="timelapseStartDate" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:15px;color:#111;background:#fff;"></select>
         <label for="timelapseEndDate">End date</label>
         <select id="timelapseEndDate" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:15px;color:#111;background:#fff;"></select>
-        <input type="hidden" id="timelapseDuration" value="0.5">
+        <input type="hidden" id="timelapseDuration" value="0.25">
       </div>
       <div id="lodgeDailyEstimate" style="text-align:center;margin-top:14px;font-size:13px;color:#64748b;"></div>
       <div style="display:flex;justify-content:center;margin-top:14px;">
@@ -1795,8 +1795,8 @@ const savedLinkOpeningDays = localStorage.getItem('showLinkOpeningDays');
 if (savedLinkOpeningDays !== null) document.getElementById('toggleLinkOpeningDays').checked = savedLinkOpeningDays !== 'false';
 const savedLinkSnowReport = localStorage.getItem('showLinkSnowReport');
 if (savedLinkSnowReport !== null) document.getElementById('toggleLinkSnowReport').checked = savedLinkSnowReport !== 'false';
-// Each timelapse type keeps its own speed. Allowed seconds-per-image: 0.5…3 in 0.5 steps.
-const TL_SPEEDS = [0.5, 1, 1.5, 2, 2.5, 3];
+// Each timelapse type keeps its own speed. Allowed seconds-per-image: 0.25…3.
+const TL_SPEEDS = [0.25, 0.5, 1, 1.5, 2, 2.5, 3];
 const DURATION_KEYS = { timelapseDuration: 'timelapseDuration', recentDuration: 'recentTimelapseDuration' };
 function snapTlSpeed(v) {
   const n = parseFloat(v);
