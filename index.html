@@ -214,8 +214,11 @@ body {
   letter-spacing: -0.02em;
   line-height: 0.95;
   font-size: clamp(14px, 5.8cqw, 32px);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0.08em 0.08em 0 rgba(30,41,59,0.85);
   z-index: 14;
 }
+.tl-overlay .tl-hour { display: inline-block; min-width: 2ch; text-align: right; }
 /* In portrait fullscreen the image was rotated 90° CW so the viewer turns
    their phone CCW to watch. The strip moves to the LEFT edge of the physical
    phone (= the BOTTOM edge from the viewer's perspective) and the fill grows
@@ -2589,7 +2592,14 @@ function showLodgeFrame(instant) {
   const utcDate = new Date(`${date}T${hh}:${mmRounded}:00Z`);
   const weekday = utcDate.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' });
   const timeStr = utcDate.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', hour12: true });
-  document.getElementById('lodgeAnimationOverlay').textContent = `${weekday} ${timeStr}`;
+  // Split hour / minute / AM-PM so we can anchor the hour's RIGHT edge; that
+  // keeps the minute, colon, and meridiem in a stable horizontal position
+  // across "9:50 AM" → "10:00 AM" transitions.
+  const m = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(timeStr);
+  const html = m
+    ? `${weekday} <span class="tl-hour">${m[1]}</span>:${m[2]} ${m[3]}`
+    : `${weekday} ${timeStr}`;
+  document.getElementById('lodgeAnimationOverlay').innerHTML = html;
   document.getElementById('lodgeFrameCount').textContent = _lodgeAnimationIndex + 1;
   document.getElementById('lodgeProgressBar').style.setProperty('--lodge-prog', Math.round((_lodgeAnimationIndex + 1) / frames.length * 100) + '%');
 }
