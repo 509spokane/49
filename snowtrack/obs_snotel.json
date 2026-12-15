@@ -241,10 +241,14 @@
  },
  "2026-12-11": {
   "bunchgrass": 0.0,
-  "quartz": 0.0
+  "quartz": 2
  },
  "2026-12-12": {
   "bunchgrass": 0.0,
   "quartz": 0.0
+ },
+ "2026-12-13": {
+  "bunchgrass": 3,
+  "quartz": 3
  }
 }
