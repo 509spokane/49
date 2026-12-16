@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Forecast layout mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; font-family: 'DM Sans', sans-serif; background: #fff; color: #111; }
+.mock-title { margin: 14px 10px 2px; font-size: 13px; font-weight: 700; color: #0369a1; }
+.forecast-caption { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #888; margin: 6px 10px 8px; }
+.forecast-caption .asof { text-transform: none; font-weight: normal; letter-spacing: normal; }
+.snow-label { font-size: 10px; font-weight: 500; color: #64748b; }
+.faint { color: #94a3b8; font-weight: 400; }
+.mb-wrap { position: relative; display: inline-block; width: 0; overflow: visible; }
+.mb-gif { position: absolute; top: -14px; left: 2px; width: 32px; height: 32px; object-fit: contain; z-index: 10; }
+
+/* A: current layout (copied from index.html) */
+.forecast-grid { display: flex; gap: 6px; margin: 0 10px 10px; }
+.day-card { flex: 1; border-radius: 6px; font-size: 13px; text-align: center; }
+.day-card .day-header { background: #94a3b8; color: #fff; font-weight: 700; padding: 7px 4px; font-size: 13px; border-radius: 6px 6px 0 0; }
+.day-card .row-temp-day { background: #fefce8; color: #92400e; font-weight: 600; padding: 7px 4px; font-size: 13px; }
+.day-card .row-snow-day { background: #fffef5; padding: 6px 4px; border-top: 1px solid rgba(0,0,0,0.05); min-height: 1.2em; }
+.day-card .night-label { background: #e2e8f0; color: #334155; font-size: 10px; font-weight: 600; letter-spacing: 0.05em; padding: 4px 2px; text-transform: uppercase; border-top: 1px solid rgba(0,0,0,0.08); }
+.day-card .row-temp-night { background: #f1f5f9; color: #334155; font-weight: 600; padding: 7px 4px; font-size: 13px; }
+.day-card .row-snow-night { background: #f8fafc; padding: 6px 4px; border-top: 1px solid rgba(0,0,0,0.05); min-height: 1.2em; }
+.day-card .row-total { background: #dde4ed; color: #1e293b; font-weight: 700; font-size: 12px; padding: 7px 4px; border-top: 1px solid rgba(0,0,0,0.08); min-height: 1.2em; border-radius: 0 0 6px 6px; }
+
+/* B: row labels on the left; fixed row heights keep columns aligned */
+.grid-b { display: flex; gap: 5px; margin: 0 10px 10px; }
+.col-b { flex: 1; min-width: 0; text-align: center; font-size: 13px; }
+.col-b.labels { flex: 0 0 auto; text-align: right; }
+.col-b > div { height: 30px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-top: 1px solid rgba(0,0,0,0.05); white-space: nowrap; }
+.col-b > .h { border-top: none; background: #94a3b8; color: #fff; font-weight: 700; border-radius: 6px 6px 0 0; }
+.col-b > .hi { background: #fefce8; color: #92400e; font-weight: 600; }
+.col-b > .sd { background: #fffef5; }
+.col-b > .nt, .col-b > .dt, .col-b > .tt { height: 20px; background: #cbd5e1; border-top: none; }
+.grid-b { position: relative; }
+.grid-b.no-labels .col-b > .h { border-radius: 6px 6px 0 0; }
+.grid-b.no-labels .col-b > .tot { height: 40px; flex-direction: column; gap: 1px; }
+.band-label.two-line { flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 3px; }
+.band-label.two-line > div { display: flex; justify-content: center; }
+.band-label.two-line span { width: calc(100% / var(--n)); text-align: center; }
+.tot-label { font-size: 10px; font-weight: 600; color: #64748b; letter-spacing: 0.04em; }
+.band-label { position: absolute; background: #cbd5e1; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 6px 2px; box-sizing: border-box; color: #334155; font-size: 10px; font-weight: 700; line-height: 1; pointer-events: none; }
+.col-b > .lo { background: #f1f5f9; color: #334155; font-weight: 600; border-top: none; }
+.col-b > .sn { background: #f8fafc; }
+.col-b > .tot { background: #dde4ed; color: #1e293b; font-weight: 700; font-size: 12px; border-radius: 0 0 6px 6px; }
+.col-b.labels > div { justify-content: flex-end; background: none; color: #64748b; font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; padding-right: 2px; border-color: transparent; }
+.col-b.labels > .h, .col-b.labels > .nt, .col-b.labels > .dt { background: none; }
+.col-b > .tot.after-band { border-top: none; }
+.col-b.labels > .tot { color: #1e293b; }
+.warm { background: #fefacd !important; }
+.cold { background: #dbeafe !important; }
+/* DM Sans has no slashed-zero glyph, so draw the slash over the 0. */
+.z0 { position: relative; display: inline-block; }
+.z0::after { content: ''; position: absolute; left: 50%; top: 52%; width: 0.09em; height: 0.78em; background: currentColor; transform: translate(-50%, -50%) rotate(32deg); border-radius: 1px; }
+.note { margin: 0 10px 18px; font-size: 11px; color: #64748b; line-height: 1.4; }
+</style>
+</head>
+<body>
+<div class="mock-title">A — Current layout (with snow)</div>
+<div class="forecast-caption"><span>NOAA Snow Forecast ⧉</span><span class="asof">As of Today @ 6am</span></div>
+<div class="forecast-grid" id="gridA"></div>
+<p class="note">Same as the live site today, filled with a sample early-December storm.</p>
+
+<div class="mock-title">B — Row labels on the left</div>
+<div class="forecast-caption"><span>NOAA Snow Forecast ⧉</span><span class="asof">As of Today @ 6am</span></div>
+<div class="grid-b" id="gridB"></div>
+<p class="note">"High", "Low" and "Snow" move to a label column, so each day only shows numbers. "DAYTIME" and "OVERNIGHT" stretch across gray bands over all five days.</p>
+
+<div class="mock-title">C — No left labels; bands say what each row is</div>
+<div class="forecast-caption"><span>NOAA Snow Forecast ⧉</span><span class="asof">As of Today @ 6am</span></div>
+<div class="grid-b no-labels" id="gridC"></div>
+<p class="note">No label column, so the days get the full width. "DAYTIME HIGH" and "OVERNIGHT LOW" bands name the rows below them; "TOTAL" sits above each total amount.</p>
+
+<script>
+// Sample storm; totals follow the site's running-total rules (amounts under 1" hidden but counted).
+const DAYS = [
+  { name: 'Today', hi: 29, daySnow: '1-3"', lo: 21, nightSnow: '2-4"', total: 'TOTALS' },
+  { name: 'Fri',   hi: 26, daySnow: '3-5"', lo: 17, nightSnow: '1-3"', total: '7-15"', gif: true },
+  { name: 'Sat',   hi: 24, daySnow: '',     lo: 12, nightSnow: '',     total: '' },
+  { name: 'Sun',   hi: 31, daySnow: '',     lo: 22, nightSnow: '~1"',  total: '8-16"' },
+  { name: 'Mon',   hi: 34, daySnow: '',     lo: 24, nightSnow: '',     total: '' },
+];
+const maxHi = Math.max(...DAYS.map(d => d.hi)), minLo = Math.min(...DAYS.map(d => d.lo));
+const gif = '<span class="mb-wrap"><img class="mb-gif" src="snow_gifs/mind_blown.gif" alt=""></span>';
+const zero = '<span class="faint">0</span>';
+const totalsLabel = '<span style="font-size:10px;font-weight:600;color:#64748b;letter-spacing:0.04em">TOTALS:</span>';
+
+document.getElementById('gridA').innerHTML = DAYS.map(d => `
+  <div class="day-card">
+    <div class="day-header">${d.name}</div>
+    <div class="row-temp-day"${d.hi === maxHi ? ' style="background:#fefacd;"' : ''}>High: ${d.hi}°</div>
+    <div class="row-snow-day">${d.daySnow || zero} <span class="snow-label">Snow</span></div>
+    <div class="night-label">Night</div>
+    <div class="row-temp-night"${d.lo === minLo ? ' style="background:#dbeafe;"' : ''}>Low: ${d.lo}°</div>
+    <div class="row-snow-night">${d.nightSnow || zero} <span class="snow-label">Snow</span></div>
+    <div class="row-total">${d.total === 'TOTALS' ? totalsLabel : d.total ? `${d.total} <span class="snow-label">Snow</span>${d.gif ? gif : ''}` : '&nbsp;'}</div>
+  </div>`).join('');
+
+const snow = v => `${v || zero}&nbsp;<span class="snow-label">Snow</span>`;
+const totalCell = d => d.total && d.total !== 'TOTALS' ? `${d.total}&nbsp;<span class="snow-label">Snow</span>${d.gif ? gif : ''}` : '';
+const spread = w => [...w].map(c => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+// Same letter spacing on both lines, second word centered under the first.
+const twoLineBand = (cls, a, b) => `<div class="band-label two-line" data-band="${cls}" style="--n:${Math.max(a.length, b.length)}"><div>${spread(a)}</div><div>${spread(b)}</div></div>`;
+const bandLabels = words => words.map(([cls, w]) => `<div class="band-label" data-band="${cls}">${[...w].map(c => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</div>`).join('');
+
+document.getElementById('gridB').innerHTML = `
+  <div class="col-b labels">
+    <div class="h"></div><div class="dt"></div><div class="hi">High</div><div class="sd">Snow</div>
+    <div class="nt"></div><div class="lo">Low</div><div class="sn">Snow</div><div class="tot">Total</div>
+  </div>` + DAYS.map(d => `
+  <div class="col-b">
+    <div class="h">${d.name}</div>
+    <div class="dt"></div>
+    <div class="hi${d.hi === maxHi ? ' warm' : ''}">${d.hi}°</div>
+    <div class="sd">${snow(d.daySnow)}</div>
+    <div class="nt"></div>
+    <div class="lo${d.lo === minLo ? ' cold' : ''}">${d.lo}°</div>
+    <div class="sn">${snow(d.nightSnow)}</div>
+    <div class="tot">${totalCell(d)}</div>
+  </div>`).join('') + bandLabels([['dt', 'DAYTIME'], ['nt', 'OVERNIGHT']]);
+
+document.getElementById('gridC').innerHTML = DAYS.map(d => `
+  <div class="col-b">
+    <div class="h">${d.name}</div>
+    <div class="dt"></div>
+    <div class="hi${d.hi === maxHi ? ' warm' : ''}">${d.hi}°</div>
+    <div class="sd">${snow(d.daySnow)}</div>
+    <div class="nt"></div>
+    <div class="lo${d.lo === minLo ? ' cold' : ''}">${d.lo}°</div>
+    <div class="sn">${snow(d.nightSnow)}</div>
+    <div class="tot">${totalCell(d) ? `<span class="tot-label">TOTAL</span><span>${totalCell(d)}</span>` : ''}</div>
+  </div>`).join('') + bandLabels([['dt', 'DAYTIME HIGH'], ['nt', 'OVERNIGHT LOW']]);
+
+// Each gray band spans all five days; its letters run from the right edge of the first day to the left edge of the last.
+function placeBandLabels() {
+  for (const id of ['gridB', 'gridC']) {
+    const gridEl = document.getElementById(id), grid = gridEl.getBoundingClientRect();
+    gridEl.querySelectorAll('.band-label').forEach(label => {
+      const bands = gridEl.querySelectorAll(`.col-b:not(.labels) .${label.dataset.band}`);
+      const first = bands[0].getBoundingClientRect(), last = bands[bands.length - 1].getBoundingClientRect();
+      Object.assign(label.style, {
+        left: `${first.left - grid.left}px`, top: `${first.top - grid.top}px`,
+        width: `${last.right - first.left}px`, height: `${first.height}px`,
+        paddingLeft: `${first.width}px`, paddingRight: `${last.width}px`,
+      });
+    });
+  }
+}
+placeBandLabels();
+addEventListener('resize', placeBandLabels);
+
+function slashZeros(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (walker.currentNode.nodeValue.includes('0')) nodes.push(walker.currentNode);
+  for (const n of nodes) {
+    const frag = document.createDocumentFragment();
+    n.nodeValue.split(/(0)/).forEach(part => {
+      if (part === '0') { const z = document.createElement('span'); z.className = 'z0'; z.textContent = '0'; frag.appendChild(z); }
+      else if (part) frag.appendChild(document.createTextNode(part));
+    });
+    n.replaceWith(frag);
+  }
+}
+slashZeros(document.getElementById('gridA'));
+slashZeros(document.getElementById('gridB'));
+slashZeros(document.getElementById('gridC'));
+</script>
+</body>
+</html>
