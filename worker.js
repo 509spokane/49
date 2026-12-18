@@ -89,7 +89,18 @@ async function handleRequest(request) {
       }
     }
 
-    return new Response(JSON.stringify({ totals, summit, forecast: {}, specialNotes, lifts }), { headers })
+    // Runs from trail-status page: each basin is an <h3>, each run an <h4>Name - <span>Status</span></h4>
+    const runs = []
+    const runRe = /<h3[^>]*>\s*([^<]*?BASIN[^<]*?)\s*<\/h3>|<h4>\s*([^<]*?)\s*-\s*<span[^>]*>\s*([^<]*?)\s*<\/span>\s*<\/h4>/gi
+    let basin = ''
+    for (const m of trailHtml.matchAll(runRe)) {
+      if (m[1]) { basin = m[1].trim(); continue }
+      const name = m[2].replace(/&amp;/g, '&').replace(/&#039;|&#39;/g, "'").trim()
+      const status = m[3].trim()
+      if (basin && name && status && !name.includes("/")) runs.push({ basin, name, status })
+    }
+
+    return new Response(JSON.stringify({ totals, summit, forecast: {}, specialNotes, lifts, runs }), { headers })
   } catch (e) {
     return new Response(JSON.stringify({ error: e.message }), { headers, status: 500 })
   }

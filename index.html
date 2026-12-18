@@ -538,6 +538,12 @@ body {
 }
 .toggle-switch input:checked + .toggle-slider { background: #64748b; }
 .toggle-switch input:checked + .toggle-slider:before { transform: translateX(18px); }
+.runs-basin { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #64748b; margin: 10px 0 2px; }
+.runs-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; }
+.runs-list .lift-row { align-items: flex-start; line-height: 1.2; }
+.runs-list .lift-open-dot { margin-top: 5px; }
+.run-status { display: block; color: #64748b; font-size: 13px; }
+.lift-row .run-name { min-width: 0; overflow-wrap: anywhere; }
 .lift-row {
   display: flex;
   align-items: center;
@@ -675,10 +681,11 @@ body {
 <!-- Lift Status -->
 <div id="groomingSection" style="display:none;margin:0 10px 10px;">
   <div style="margin-bottom:6px;">
-    <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" class="sec-hdr" style="text-decoration:none;">Lift Status<span class="sec-src">Source</span></a>
+    <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" class="sec-hdr" style="text-decoration:none;">Lifts &amp; Runs<span class="sec-src">Source</span></a>
     <span id="liftsAsOf" class="sec-asof"></span>
   </div>
   <div id="liftsGrid" style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:2px 12px;"><span style="font-size:12px;color:#94a3b8;">Loading...</span></div>
+  <div id="runsGrid"></div>
 </div>
 </div>
 
@@ -1395,12 +1402,41 @@ async function loadSpecialNotes() {
   } catch(e) {}
 }
 
+// Runs from the trail-status page: closed ones are left out, groomed ones read Open/Groomed.
+// Returns false when the worker sent no runs at all (an older worker, or the page changed).
+function renderRuns(runs) {
+  const el = document.getElementById('runsGrid');
+  if (!el) return false;
+  if (!Array.isArray(runs) || !runs.length) { el.innerHTML = ''; return false; }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const basins = [];
+  runs.forEach(r => {
+    const groomed = /groom/i.test(r.status), open = groomed || /open/i.test(r.status);
+    if (!open) return;
+    let b = basins.find(x => x.name === r.basin);
+    if (!b) basins.push(b = { name: r.basin, runs: [] });
+    b.runs.push({ name: r.name, label: groomed ? 'Open/Groomed' : 'Open' });
+  });
+  const now = new Date();
+  let hr = now.getHours(), ampm = hr >= 12 ? 'pm' : 'am';
+  hr = hr % 12 || 12;
+  const asOf = document.getElementById('liftsAsOf');
+  if (asOf) asOf.innerHTML = asOfHtml(dateLabel(now, `@ ${hr}${ampm}`));
+  el.innerHTML = basins.length
+    ? basins.map(b => `<div class="runs-basin">${esc(b.name.toUpperCase())}</div><div class="runs-list">` +
+        b.runs.map(r => `<div class="lift-row"><span class="lift-open-dot"></span><span class="run-name">${esc(r.name)}<span class="run-status">${r.label}</span></span></div>`).join('') +
+        '</div>').join('')
+    : '<span style="font-size:12px;color:#94a3b8;">No runs open</span>';
+  return true;
+}
+
 async function loadLifts() {
   try {
     const data = await fetchWorker();
     const grid = document.getElementById('liftsGrid');
+    const hasRuns = renderRuns(data.runs);
     if (!data.lifts || !data.lifts.length) {
-      grid.innerHTML = '<span style="font-size:12px;color:#94a3b8;">No lift data available</span>';
+      grid.innerHTML = hasRuns ? '' : '<span style="font-size:12px;color:#94a3b8;">No lift data available</span>';
       return;
     }
     // Sort by lift number, reformat name to put number first
