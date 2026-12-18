@@ -1102,8 +1102,8 @@ function highlightForecastText(text) {
     }
   }
   // Orange alerts: strong wind (gusts or speeds of 35 mph or more, "windy")
-  // and bitter cold (a high, low or wind chill of 0°F or below).
-  const ALERT_WIND_MPH = 35, ALERT_COLD_F = 0;
+  // and cold (a low under 20°F, or a high or wind chill of 10°F or below).
+  const ALERT_WIND_MPH = 35, ALERT_COLD_F = 10, ALERT_LOW_UNDER_F = 20;
   const alertAt = (m) => matches.push({ start: m.index, end: m.index + m[0].length, cls: 'fc-alert' });
   for (const m of text.matchAll(/\bgusts\s+as\s+high\s+as\s+(\d+)\s+mph\b/gi)) {
     if (+m[1] >= ALERT_WIND_MPH) alertAt(m);
@@ -1113,8 +1113,9 @@ function highlightForecastText(text) {
   }
   for (const m of text.matchAll(/\b(?:very\s+)?windy\b/gi)) alertAt(m);
   const tempVal = v => /zero/i.test(v) ? 0 : +v;
-  for (const m of text.matchAll(/\b(?:high|low|temperature)\s+(?:(?:rising|falling)\s+to\s+)?(?:near|around)\s+(-?\d+|zero)(?![\w])/gi)) {
-    if (tempVal(m[1]) <= ALERT_COLD_F) alertAt(m);
+  for (const m of text.matchAll(/\b(high|low|temperature)\s+(?:(?:rising|falling)\s+to\s+)?(?:near|around)\s+(-?\d+|zero)(?![\w])/gi)) {
+    const v = tempVal(m[2]);
+    if (/^low$/i.test(m[1]) ? v < ALERT_LOW_UNDER_F : v <= ALERT_COLD_F) alertAt(m);
   }
   for (const m of text.matchAll(/\bwind\s+chill\s+values?\s+as\s+low\s+as\s+(-?\d+|zero)(?![\w])/gi)) {
     if (tempVal(m[1]) <= ALERT_COLD_F) alertAt(m);
