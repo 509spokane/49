@@ -257,6 +257,7 @@ body {
 #forecastDetailBody .fc-day-name { font-weight: 700; font-size: 13px; color: #334155; margin-bottom: 2px; }
 #forecastDetailBody .fc-day-text { color: #1f2937; }
 #forecastDetailBody mark.fc-snow { background: #dbeafe; color: #1e3a8a; padding: 0 2px; border-radius: 2px; }
+#forecastDetailBody mark.fc-alert { background: #fed7aa; color: #7c2d12; padding: 0 2px; border-radius: 2px; font-weight: 600; }
 #forecastDetailBody mark.fc-inch { background: #fde68a; color: #78350f; padding: 0 2px; border-radius: 2px; font-weight: 600; }
 
 /* Reserve slot heights while data is loading so webcams don't jump down. Cleared once each section has loaded. */
@@ -1074,11 +1075,12 @@ function highlightForecastText(text) {
   const escape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const matches = [];
   // Snow phrases first (longest / most specific wins over bare "snow"):
-  //   "chance of snow" / "slight chance of snow"
+  //   "chance of snow" / "slight chance of snow" / "30 percent chance of snow"
+  //   "chance of precipitation is 60%"
   //   "snow likely"
   //   "snow accumulation" / "new snow accumulation of"
   //   "snow showers"
-  const snowPhraseRe = /\b(?:(?:slight\s+)?chance\s+of\s+snow(?:\s+showers?)?|snow\s+likely|(?:new\s+|total\s+(?:daytime\s+|nighttime\s+)?)?snow\s+accumulation(?:\s+of)?|snow\s+showers?)\b/gi;
+  const snowPhraseRe = /\b(?:chance\s+of\s+precipitation\s+is\s+\d+\s*%|(?:\d+\s+percent\s+|slight\s+)?chance\s+of\s+snow(?:\s+showers?)?|snow\s+likely|(?:new\s+|total\s+(?:daytime\s+|nighttime\s+)?)?snow\s+accumulation(?:\s+of)?|snow\s+showers?)(?!\w)/gi;
   for (const m of text.matchAll(snowPhraseRe)) {
     matches.push({ start: m.index, end: m.index + m[0].length, cls: 'fc-inch-snow' });
   }
@@ -1088,7 +1090,7 @@ function highlightForecastText(text) {
   }
   // amount + inch(es): "3 inches", "2 to 4 inches", "around 3 inches",
   // "less than an inch", "a few inches", "a tenth of an inch", etc.
-  const inchRe = /\b(?:(?:less than|around|up to|about|roughly|approximately)\s+)?(?:\d+(?:\.\d+)?(?:\s+to\s+\d+(?:\.\d+)?)?|an|half\s+an|a\s+half|a\s+quarter|a\s+tenth|a\s+couple(?:\s+of)?|a\s+few|several)\s+(?:of\s+an\s+)?inch(?:es)?\b/gi;
+  const inchRe = /\b(?:(?:less than|around|up to|about|roughly|approximately)\s+)?(?:(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s*(?:to|-)\s*(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))?|an|half\s+an|a\s+half|a\s+quarter|a\s+tenth|a\s+couple(?:\s+of)?|a\s+few|several)\s+(?:of\s+an\s+)?inch(?:es)?\b/gi;
   for (const m of text.matchAll(inchRe)) {
     matches.push({ start: m.index, end: m.index + m[0].length, cls: 'fc-inch' });
   }
@@ -1098,6 +1100,24 @@ function highlightForecastText(text) {
     if (!matches.some(x => x.start <= start && x.end >= end)) {
       matches.push({ start, end, cls: 'fc-inch' });
     }
+  }
+  // Orange alerts: strong wind (gusts or speeds of 35 mph or more, "windy")
+  // and bitter cold (a high, low or wind chill of 0°F or below).
+  const ALERT_WIND_MPH = 35, ALERT_COLD_F = 0;
+  const alertAt = (m) => matches.push({ start: m.index, end: m.index + m[0].length, cls: 'fc-alert' });
+  for (const m of text.matchAll(/\bgusts\s+as\s+high\s+as\s+(\d+)\s+mph\b/gi)) {
+    if (+m[1] >= ALERT_WIND_MPH) alertAt(m);
+  }
+  for (const m of text.matchAll(/\b(\d+)(?:\s+to\s+(\d+))?\s+mph\b/gi)) {
+    if (Math.max(+m[1], +(m[2] || 0)) >= ALERT_WIND_MPH) alertAt(m);
+  }
+  for (const m of text.matchAll(/\b(?:very\s+)?windy\b/gi)) alertAt(m);
+  const tempVal = v => /zero/i.test(v) ? 0 : +v;
+  for (const m of text.matchAll(/\b(?:high|low|temperature)\s+(?:(?:rising|falling)\s+to\s+)?(?:near|around)\s+(-?\d+|zero)(?![\w])/gi)) {
+    if (tempVal(m[1]) <= ALERT_COLD_F) alertAt(m);
+  }
+  for (const m of text.matchAll(/\bwind\s+chill\s+values?\s+as\s+low\s+as\s+(-?\d+|zero)(?![\w])/gi)) {
+    if (tempVal(m[1]) <= ALERT_COLD_F) alertAt(m);
   }
   // Rename the snow-tagged entries now that overlaps are resolved
   matches.forEach(m => { if (m.cls === 'fc-inch-snow') m.cls = 'fc-snow'; });
