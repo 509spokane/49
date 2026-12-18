@@ -380,6 +380,15 @@ body {
 .fc-col > .fc-hi.warm { background: #fefacd; }
 .fc-col > .fc-lo.cold { background: #dbeafe; }
 .fc-tot-label { font-size: 10px; font-weight: 600; color: #64748b; letter-spacing: 0.04em; }
+/* When a cell's text is wider than its cell (bigger Text size, narrow phone), fitForecastCells
+   stacks Snow under each amount and lets the total's label wrap; tight also shrinks the text. */
+.forecast-grid.measuring .mb-wrap { display: none; }
+.forecast-grid.stacked .fc-col > .fc-sd, .forecast-grid.stacked .fc-col > .fc-sn { height: 44px; flex-direction: column; line-height: 1.1; }
+.forecast-grid.stacked .fc-col > .fc-tot { height: 70px; line-height: 1.1; }
+.forecast-grid.stacked .fc-tot-label { white-space: normal; }
+.forecast-grid.stacked .fc-sp { display: none; }
+.forecast-grid.tight .fc-col { font-size: 13px; }
+.forecast-grid.tight .fc-col .snow-label, .forecast-grid.tight .fc-tot-label { font-size: 9px; }
 /* Band words span from the right edge of the first day to the left edge of the last */
 .fc-band-label { position: absolute; background: #cbd5e1; display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 2px; box-sizing: border-box; color: #334155; font-size: 10px; font-weight: 700; line-height: 1; pointer-events: none; }
 .no-temp-only.hidden { display: none; }
@@ -945,9 +954,23 @@ function slashZeros(root) {
   }
 }
 
+function fitForecastCells(grid) {
+  const overflowing = () => {
+    grid.classList.add('measuring');
+    const over = [...grid.querySelectorAll('.fc-col > div, .fc-tot-label')].some(el => el.scrollWidth > el.clientWidth + 1);
+    grid.classList.remove('measuring');
+    return over;
+  };
+  grid.classList.remove('stacked', 'tight');
+  if (!overflowing()) return;
+  grid.classList.add('stacked');
+  if (overflowing()) grid.classList.add('tight');
+}
+
 function placeForecastBands() {
   const grid = document.getElementById('forecastGrid');
   if (!grid || !grid.offsetParent) return;
+  fitForecastCells(grid);
   // offset* values are relative to the grid and unaffected by the Text size zoom
   grid.querySelectorAll('.fc-band-label').forEach(label => {
     const bands = grid.querySelectorAll(`.fc-col .fc-band[data-band="${label.dataset.band}"]`);
@@ -1324,7 +1347,7 @@ async function loadForecast() {
       const warm = day && day.temperature != null && day.temperature === maxHigh ? ' warm' : '';
       const cold = night && night.temperature != null && night.temperature === minLow ? ' cold' : '';
       const snowCell = (val, snowForGif) =>
-        `${val}&nbsp;<span class="snow-label">Snow</span>${needsMindBlown(snowForGif) ? mbGif : ''}`;
+        `${val}<span class="fc-sp">&nbsp;</span><span class="snow-label">Snow</span>${needsMindBlown(snowForGif) ? mbGif : ''}`;
 
       const card = document.createElement('div');
       card.className = 'fc-col';
