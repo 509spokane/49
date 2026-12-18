@@ -1291,6 +1291,9 @@ async function loadForecast() {
 
     const _g = randomSnowGif();
     const mbGif = `<span class="mb-wrap"><img class="mb-gif" src="${_g.src}" style="width:${_g.size}px;height:${_g.size}px;" alt=""/></span>`;
+    // Every cell that earns the GIF gets an empty slot; after the table is drawn only the
+    // biggest one gets it (a tie goes to a total), so the table never shows more than one.
+    const gifSlot = f => needsMindBlown(f) ? `<span class="mb-slot" data-max="${parseRange(f).max}"></span>` : '';
 
     const noaaUpdated = document.getElementById('noaaUpdated');
     if (noaaUpdated) {
@@ -1354,7 +1357,7 @@ async function loadForecast() {
       const warm = day && day.temperature != null && day.temperature === maxHigh ? ' warm' : '';
       const cold = night && night.temperature != null && night.temperature === minLow ? ' cold' : '';
       const snowCell = (val, snowForGif) =>
-        `${val}<span class="fc-sp">&nbsp;</span><span class="snow-label">Snow</span>${needsMindBlown(snowForGif) ? mbGif : ''}`;
+        `${val}<span class="fc-sp">&nbsp;</span><span class="snow-label">Snow</span>${gifSlot(snowForGif)}`;
 
       const card = document.createElement('div');
       card.className = 'fc-col';
@@ -1366,11 +1369,20 @@ async function loadForecast() {
         <div class="fc-band" data-band="night"></div>
         <div class="fc-lo weather-temp${tempHidden}${cold}">${night && night.temperature != null ? `${night.temperature}°` : '&nbsp;'}</div>
         <div class="fc-sn">${snowCell(nightSnow || faintZero, nightSnow)}</div>
-        ${SHOW_TOTALS ? `<div class="fc-tot">${totalVal ? `<span class="fc-tot-label">${cardIndex + 1}-DAY TOTAL</span><span>${totalVal}${needsMindBlown(totalVal) ? mbGif : ''}</span><span class="snow-label">Snow</span>` : ''}</div>` : ''}`;
+        ${SHOW_TOTALS ? `<div class="fc-tot">${totalVal ? `<span class="fc-tot-label">${cardIndex + 1}-DAY TOTAL</span><span>${totalVal}${gifSlot(totalVal)}</span><span class="snow-label">Snow</span>` : ''}</div>` : ''}`;
       grid.appendChild(card);
     });
 
     if (SHOW_TOTALS && !hasAnyTotal) grid.querySelectorAll('.fc-tot').forEach(el => el.remove());
+    {
+      let best = null;
+      grid.querySelectorAll('.mb-slot').forEach(el => {
+        const v = parseFloat(el.dataset.max), isTot = !!el.closest('.fc-tot');
+        if (!best || v > best.v || (v === best.v && isTot && !best.isTot)) best = { el, v, isTot };
+      });
+      if (best) best.el.outerHTML = mbGif;
+      grid.querySelectorAll('.mb-slot').forEach(el => el.remove());
+    }
 
     const spread = w => [...w].map(c => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('');
     const tempsOn = !tempHidden;
