@@ -401,6 +401,9 @@ body {
 .snow-label { font-size: 13px; font-weight: 500; color: #64748b; }
 .mb-wrap { position: relative; display: inline-block; width: 0; overflow: visible; }
 .mb-gif { position: absolute; top: -14px; left: 2px; width: 32px; height: 32px; object-fit: contain; z-index: 10; }
+.fc-col > .fc-lo.has-cold-gif { padding-right: 4px; }
+.cold-gif { flex: 0 1 44px; width: 44px; min-width: 0; height: 32px; object-fit: contain; object-position: right bottom; align-self: flex-end; margin-right: 2px; }
+.forecast-grid.measuring .cold-gif { display: none; }
 .mb-gif[src$="shocked.jpg"] { filter: brightness(1.6); }
 /* Snow-groomer driving the N in NORTH on the header.
    JS positions .header-groomer-wrap along the N path on every frame — using SVG
@@ -935,6 +938,9 @@ body {
 <script>
 const statsOverlay = document.getElementById('statsOverlay');
 
+// Shown beside the lowest overnight low when it is under COLD_GIF_UNDER_F; add more files and one is picked at random
+const _coldGifs = ['frozen.gif'];
+const COLD_GIF_UNDER_F = 20;
 const _snowGifs = ['angel.gif','dog.gif','mind_blown.gif','peanuts.gif','shocked.jpg'];
 const TEXT_ZOOM = { normal: 1, large: 1.12, larger: 1.25 };
 const textSizeSelect = document.getElementById('textSizeSelect');
@@ -1336,6 +1342,13 @@ async function loadForecast() {
     const maxHigh = allHighs.length ? Math.max(...allHighs) : null;
     const minLow  = allLows.length  ? Math.min(...allLows)  : null;
 
+    // One cold GIF, on the first day that has the lowest low
+    const coldIndex = minLow !== null && minLow < COLD_GIF_UNDER_F
+      ? cardDefs.findIndex(c => c.night && c.night.temperature === minLow) : -1;
+    const coldSrc = 'snow_gifs/' + _coldGifs[Math.floor(Math.random() * _coldGifs.length)];
+    // It shares the cell with the number and shrinks to fit, so it's clear which day it belongs to
+    const coldGif = i => i === coldIndex ? `<img class="cold-gif" src="${coldSrc}" alt=""/>` : '';
+
     cardDefs.forEach(({ day, night, isToday }, cardIndex) => {
       const daySnowRaw = day ? extractSnow(day.detailedForecast) : '';
       const nightSnowRaw = night ? extractSnow(night.detailedForecast) : '';
@@ -1369,7 +1382,7 @@ async function loadForecast() {
         <div class="fc-hi weather-temp${tempHidden}${warm}">${day && day.temperature != null ? `${day.temperature}°` : '&nbsp;'}</div>
         <div class="fc-sd">${isToday && !day ? '&nbsp;' : snowCell(daySnow || faintZero, daySnow)}</div>
         <div class="fc-band" data-band="night"></div>
-        <div class="fc-lo weather-temp${tempHidden}${cold}">${night && night.temperature != null ? `${night.temperature}°` : '&nbsp;'}</div>
+        <div class="fc-lo weather-temp${tempHidden}${cold}${cardIndex === coldIndex ? ' has-cold-gif' : ''}">${coldGif(cardIndex)}${night && night.temperature != null ? `${night.temperature}°` : '&nbsp;'}</div>
         <div class="fc-sn">${snowCell(nightSnow || faintZero, nightSnow)}</div>
         ${SHOW_TOTALS ? `<div class="fc-tot">${totalVal ? `<span class="fc-tot-label">${cardIndex + 1}-DAY TOTAL</span><span>${totalVal}${gifSlot(totalVal)}</span><span class="snow-label">Snow</span>` : `<span class="fc-tot-label blank" aria-hidden="true">${cardIndex + 1}-DAY TOTAL</span>`}</div>` : ''}`;
       grid.appendChild(card);
