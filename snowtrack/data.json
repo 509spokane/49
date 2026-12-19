@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-18T17:21-08:00",
+ "generated": "2026-12-19T02:06-08:00",
  "firstSnapshot": "2026-09-30",
  "snapshotCount": 57,
  "reportCount": 35,
  "obsSources": {
   "resort": 21,
   "openmeteo": 67,
-  "snotel": 67
+  "snotel": 68
  },
  "season": {
   "seasonStart": "2026-09-01",
@@ -2844,7 +2844,11 @@
       "in": 4.0,
       "updated": "12/18/26 5:17am"
      },
-     "openmeteo": 2.29
+     "openmeteo": 2.29,
+     "snotel": {
+      "bunchgrass": 2,
+      "quartz": 3
+     }
     }
    }
   },
