@@ -2916,7 +2916,8 @@ document.getElementById('toggleCustomOrder').addEventListener('change', function
   }
 });
 </script>
-<!-- The Quarter Monkey bus flies in, lands on a date in the forecast, blasts off, and loops.
+<!-- The Quarter Monkey bus flies in, lands on a date in the forecast and sits there.
+     Touching it makes it blast off, and once it has left the page its link opens.
      It shows from BUS.from through the end of BUS.land (Pacific), then stops by itself; after that
      this block and assets/quarter-monkey-bus.png can be deleted. -->
 <style>
@@ -2932,9 +2933,12 @@ document.getElementById('toggleCustomOrder').addEventListener('change', function
 <script>
 (() => {
   const BUS = { from: '2026-12-29', land: '2027-01-02', link: 'https://www.instagram.com/p/Dg879iWAtQ3/?evlk=d2cydmlrcnUweDdi' };
-  const LOOP_MS = 8000;
+  // One timeline holds the whole trip: it lands by 0.33, sits still from there to 0.50, then blasts off and is gone by 0.82
+  const TRIP_MS = 8000, LANDED = 0.33;
+  const LAND = { duration: TRIP_MS, iterations: 0.4, fill: 'both' };
+  const LAUNCH = { duration: TRIP_MS / 1.2, iterationStart: 0.5, iterations: 0.325, fill: 'both' };
   const grid = document.getElementById('forecastGrid');
-  let lastKey = '', loopStart = null;
+  let lastKey = '', landStart = null, seen = false, launching = false;
 
   const pacificDate = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
 
@@ -2946,12 +2950,13 @@ document.getElementById('toggleCustomOrder').addEventListener('change', function
   }
 
   function startBus() {
+    if (launching) return;
     const col = pickColumn(), old = grid.querySelector('.bus-layer');
     if (!col) {
       if (old) { old.remove(); grid.style.zIndex = ''; grid.querySelectorAll('.fc-h').forEach(h => h.getAnimations().forEach(a => a.cancel())); }
       return;
     }
-    if (!grid.offsetWidth) return;
+    if (!grid.offsetWidth || !seen) return;
     const head = col.querySelector('.fc-h');
     // offset* values ignore the Text size zoom, so the bus lands right at any size
     let pageTop = 0;
@@ -2978,8 +2983,7 @@ document.getElementById('toggleCustomOrder').addEventListener('change', function
       stripes += `<rect x="${k * 12}" y="${n * 4 + (k % 2 ? 2 : 0)}" width="12.3" height="${n < 5 ? 4.4 : 4}" fill="${c}"/>`;
     });
     bus.innerHTML = `<div class="bus-rainbow"><svg viewBox="0 0 264 26">${stripes}</svg></div>` +
-      `<a href="${BUS.link}" target="_blank" rel="noopener"><img src="assets/quarter-monkey-bus.png" alt="Quarter Monkey on Instagram" draggable="false"></a>`;
-    bus.querySelector('a').addEventListener('click', e => e.stopPropagation());
+      `<a href="${BUS.link}"><img src="assets/quarter-monkey-bus.png" alt="Quarter Monkey on Instagram" draggable="false"></a>`;
     layer.appendChild(bus);
     grid.appendChild(layer);
 
@@ -2987,7 +2991,7 @@ document.getElementById('toggleCustomOrder').addEventListener('change', function
     const x = Math.max(2, Math.min(layerW - W - 2, side + col.offsetLeft + col.offsetWidth / 2 - W / 2));
     const y = pageTop + col.offsetTop + head.offsetTop - H + 3;
     const at = (dx, dy, deg = 0, sx = 1, sy = 1) => `translate(${x + dx}px, ${y + dy}px) rotate(${deg}deg) scale(${sx}, ${sy})`;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { bus.style.transform = at(0, 0); return; }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { bus.style.transform = at(0, 0); return; }   // just a parked link
 
     const inX = layerW - x + 40, climb = 48;                 // how far right it starts; blast-off angle
     const rad = climb * Math.PI / 180;
@@ -3011,10 +3015,14 @@ document.getElementById('toggleCustomOrder').addEventListener('change', function
       { offset: 0.68, transform: at(...up(far * 0.04), climb), easing: 'cubic-bezier(.45,0,.9,.6)' },
       { offset: 0.82, transform: at(...up(far), climb) },
       { offset: 1, transform: at(...up(far), climb) });
-    const loop = { duration: LOOP_MS, iterations: Infinity };
-    // Every piece shares one start, so a rebuild (a section above loading in) doesn't restart the flight
-    if (loopStart === null) loopStart = document.timeline.currentTime;
-    const play = (el, frames) => { const a = el.animate(frames, loop); if (loopStart !== null) a.startTime = loopStart; };
+    // Every piece shares one start, so a rebuild (a section above loading in) doesn't land the bus again
+    if (landStart === null) landStart = document.timeline.currentTime;
+    const pieces = [];
+    const play = (el, frames) => {
+      pieces.push([el, frames]);
+      const a = el.animate(frames, LAND);
+      if (landStart !== null) a.startTime = landStart;
+    };
     play(bus, frames);
 
     play(bus.querySelector('.bus-rainbow'), [
@@ -3052,13 +3060,41 @@ document.getElementById('toggleCustomOrder').addEventListener('change', function
       { offset: 0, transform: 'none' }, { offset: 0.24, transform: 'none' },
       { offset: 0.26, transform: 'translateY(3px)' }, { offset: 0.29, transform: 'none' }, { offset: 1, transform: 'none' },
     ]);
+
+    bus.querySelector('a').addEventListener('click', e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;       // opening it in a new tab still works
+      e.preventDefault();
+      if (launching) return;
+      launching = true;
+      const airborne = landStart === null ? 0 : landStart + TRIP_MS * LANDED - document.timeline.currentTime;
+      setTimeout(() => {
+        let gone = false;
+        const leave = () => { if (!gone) { gone = true; location.href = BUS.link; } };
+        pieces.map(([el, frames]) => el.animate(frames, LAUNCH))[0].onfinish = leave;
+        setTimeout(leave, LAUNCH.duration * LAUNCH.iterations + 500);
+      }, Math.max(0, airborne));                              // touched in the air: it lands first
+    });
+  }
+
+  // Back from the link: the bus flies in again
+  function reset() {
+    if (!launching) return;
+    launching = false; landStart = null; lastKey = '';
+    const layer = grid.querySelector('.bus-layer');
+    if (layer) layer.remove();
+    grid.querySelectorAll('.fc-h').forEach(h => h.getAnimations().forEach(a => a.cancel()));
+    queue();
   }
 
   const queue = () => requestAnimationFrame(startBus);
   new MutationObserver(queue).observe(grid, { childList: true });
   new ResizeObserver(queue).observe(document.body);           // sections above opening or closing, Text size
   setInterval(queue, 30 * 1000);                               // a page left open gets the bus, and loses it, on time
-  document.addEventListener('visibilitychange', queue);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { reset(); queue(); } });
+  window.addEventListener('pageshow', e => { if (e.persisted) reset(); });
+  // It waits until the forecast is on screen, so nobody misses the landing
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { seen = true; io.disconnect(); queue(); } }, { threshold: 0.15 });
+  io.observe(grid);
   queue();
 })();
 </script>
