@@ -1,0 +1,3053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The "Unofficial" 49° Conditions Page (test)</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body {
+  margin: 0;
+  font-family: 'DM Sans', sans-serif;
+  background-color: #ffffff;
+  color: #111;
+}
+.container { max-width: 100%; padding: 0; }
+.top-bar {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.95);
+  padding: 5px 0;
+}
+.top-table {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+}
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  text-align: center;
+}
+.cell:not(.logo) a {
+  display: inline-block;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 6px 12px;
+  text-decoration: none;
+  font-weight: 600;
+  color: #334155;
+  font-size: 13px;
+}
+.logo img {
+  max-width: 100%;
+  height: 40px;
+  object-fit: contain;
+}
+#statsOverlay {
+  background: rgba(255,255,255,0.8);
+  color: #000;
+  padding: 12px 8px 6px;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+#statsOverlay .stats-header {
+  display: block;
+  margin-bottom: 3px;
+}
+.stats-table {
+  margin-top: 6px;
+  border-radius: 6px;
+  background: #f1f5f9;
+}
+.stats-row {
+  display: flex;
+}
+.stats-row > div {
+  flex: 1;
+  text-align: center;
+  padding: 5px 4px;
+}
+.stats-row.stat-labels > div {
+  font-weight: 600;
+  font-size: 14px;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: #f1f5f9;
+  border-right: 1px solid #e2e8f0;
+}
+.stats-row.stat-labels > div:last-child { border-right: none; }
+.stats-row.stat-labels > div:first-child { border-radius: 6px 0 0 0; }
+.stats-row.stat-labels > div:last-child  { border-radius: 0 6px 0 0; }
+.stats-row.stat-values > div {
+  font-weight: 600;
+  font-size: 18px;
+  color: #1e293b;
+  background: #f1f5f9;
+  border-right: 1px solid #e2e8f0;
+}
+.stats-row.stat-values > div:last-child { border-right: none; }
+.stats-row.stat-values > div:first-child { border-radius: 0 0 0 6px; }
+.stats-row.stat-values > div:last-child  { border-radius: 0 0 6px 0; }
+/* Fullscreen timelapse playback */
+#lodgeAnimationContainer.fullscreen {
+  position: fixed !important;
+  inset: 0;
+  z-index: 2000;
+  background: #000;
+  display: block !important;
+}
+/* In portrait the image is rotated 90° CW to fill the vertical screen with the
+   landscape webcam content. If the phone rotates to landscape anyway (iOS Safari
+   can't lock orientation), drop the rotation so the image still fills the screen. */
+#lodgeAnimationContainer.fullscreen > img {
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
+  width: auto !important;
+  height: auto !important;
+  max-width: 100vh;
+  max-height: 100vw;
+}
+@media (orientation: landscape) {
+  #lodgeAnimationContainer.fullscreen > img {
+    transform: translate(-50%, -50%);
+    max-width: 100vw;
+    max-height: 100vh;
+  }
+}
+/* Back button rotates with the image so it reads the right way to the viewer. */
+#lodgeBackButton.fullscreen {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  left: auto;
+  z-index: 2100;
+  font-size: 14px;
+  padding: 7px 14px;
+  transform: rotate(90deg);
+  transform-origin: center center;
+}
+@media (orientation: landscape) {
+  #lodgeBackButton.fullscreen { transform: none; }
+}
+/* Tap-zone control icons (back / pause / forward). Shown for 2 frames when the
+   timelapse starts, then faded out; a tap on the image brings them back for 2s. */
+.lodge-ctrl-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(90deg);
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.55);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  line-height: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  z-index: 14;
+}
+@media (orientation: landscape) {
+  .lodge-ctrl-icon { transform: translate(-50%, -50%); }
+}
+#lodgeAnimationContainer.show-ctrls .lodge-ctrl-icon { opacity: 1; }
+/* In portrait fullscreen the image is rotated 90° CW, so the tap zones stack
+   vertically — back at the top maps to the viewer's left once they tilt the
+   phone CCW to watch. In landscape they stay in viewport left/center/right. */
+@media (orientation: portrait) {
+  #lodgeAnimationContainer.fullscreen > #lodgeTapBack {
+    top: 0 !important; left: 0 !important; right: 0 !important;
+    width: auto !important; height: 30% !important;
+  }
+  #lodgeAnimationContainer.fullscreen > #lodgeTapPause {
+    top: 30% !important; left: 0 !important; right: 0 !important;
+    width: auto !important; height: 40% !important;
+  }
+  #lodgeAnimationContainer.fullscreen > #lodgeTapFwd {
+    top: 70% !important; left: 0 !important; right: 0 !important;
+    width: auto !important; height: 30% !important;
+  }
+}
+/* Time label and progress bar — default is a horizontal strip across the
+   bottom of the webcam frame; the fill width is driven by --lodge-prog. */
+.lodge-time-label {
+  position: absolute; bottom: 6px; left: 8px; right: 8px;
+  background: transparent; color: white;
+  padding: 4px 8px;
+  font-size: 10px; z-index: 15;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.7);
+  pointer-events: none;
+}
+.lodge-prog-track {
+  position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
+  background: rgba(255,255,255,0.2); z-index: 15;
+}
+.lodge-prog-fill {
+  height: 100%; width: var(--lodge-prog, 0%);
+  background: #fff; transition: width 0.4s linear;
+}
+/* Big "Sat 10:30 AM" overlay shown only during timelapse playback. */
+#lodgeAnimationContainer { container-type: inline-size; }
+.tl-overlay {
+  position: absolute;
+  left: 4%;
+  bottom: 4%;
+  width: 92%;
+  text-align: left;
+  pointer-events: none;
+  color: #e5e7eb;
+  opacity: 0.65;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+  font-size: clamp(14px, 5.8cqw, 32px);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0.08em 0.08em 0 rgba(30,41,59,0.85);
+  z-index: 14;
+}
+.tl-overlay .tl-hour { display: inline-block; min-width: 2ch; text-align: right; }
+/* In portrait fullscreen the image was rotated 90° CW so the viewer turns
+   their phone CCW to watch. The strip moves to the LEFT edge of the physical
+   phone (= the BOTTOM edge from the viewer's perspective) and the fill grows
+   along the vertical axis. */
+@media (orientation: portrait) {
+  #lodgeAnimationContainer.fullscreen > .lodge-prog-track {
+    top: 0; bottom: 0; left: 0; right: auto;
+    width: 3px; height: auto;
+  }
+  #lodgeAnimationContainer.fullscreen > .lodge-prog-track > .lodge-prog-fill {
+    width: 100%; height: var(--lodge-prog, 0%);
+    transition: height 0.4s linear;
+  }
+  #lodgeAnimationContainer.fullscreen > .lodge-time-label {
+    bottom: auto; right: auto;
+    top: 8px; left: 30px;
+    width: calc(100vh - 16px);
+    transform-origin: top left;
+    transform: rotate(90deg);
+    box-sizing: border-box;
+  }
+  /* Big "Sat 10:30 AM" overlay, rotated 90° CW so it reads correctly after
+     the user turns the phone CCW to watch the landscape timelapse. */
+  #lodgeAnimationContainer.fullscreen > .tl-overlay {
+    bottom: auto; right: auto;
+    left: 50px; top: 8px;
+    width: calc(100vh - 16px);
+    transform-origin: top left;
+    transform: rotate(90deg);
+    box-sizing: border-box;
+  }
+}
+
+/* Forecast detail popup highlights */
+#forecastDetailBody .fc-day { margin-bottom: 12px; }
+#forecastDetailBody .fc-day-name { font-weight: 700; font-size: 13px; color: #334155; margin-bottom: 2px; }
+#forecastDetailBody .fc-day-text { color: #1f2937; }
+#forecastDetailBody mark.fc-snow { background: #dbeafe; color: #1e3a8a; padding: 0 2px; border-radius: 2px; }
+#forecastDetailBody mark.fc-alert { background: #fed7aa; color: #7c2d12; padding: 0 2px; border-radius: 2px; font-weight: 600; }
+#forecastDetailBody mark.fc-inch { background: #fde68a; color: #78350f; padding: 0 2px; border-radius: 2px; font-weight: 600; }
+
+/* Reserve slot heights while data is loading so webcams don't jump down. Cleared once each section has loaded. */
+#secw-specialNotes.reserving { min-height: 101px; }
+#secw-snowfall.reserving { min-height: 131px; }
+#forecastGrid.reserving { min-height: 190px; }
+#secw-lifts.reserving { min-height: 185px; }
+#specialNotesDismissedHint {
+  display: none;
+  font-size: 11px;
+  color: #94a3b8;
+  font-style: italic;
+  margin-top: 3px;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.section {
+  position: relative;
+}
+.section .cam-img-wrap img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.cam-unavailable { background: #f1f5f9; color: #334155; padding: 8px 10px; font-size: 13px; text-align: center; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; }
+.cam-unavailable span { color: #64748b; }
+/* Lodge keeps its Timelapse button: center it in the strip and make room for it */
+.section.cam-down #lodgeTimelapseButton { top: 50% !important; transform: translateY(-50%); }
+.section.cam-down:has(#lodgeTimelapseButton) .cam-unavailable { text-align: left; padding-right: 100px; }
+.section.cam-down > .cam-img-wrap { display: none !important; }
+.section.cam-down > .cam-label, .section.timelapse-on > .cam-unavailable { display: none; }
+.cam-pill {
+  position: absolute; right: 10px;
+  background: rgba(0,0,0,0.6); color: #fff; border: none; border-radius: 20px;
+  padding: 3px 9px; cursor: pointer; font-size: 10px; font-weight: 600; z-index: 20;
+}
+.cam-from-overlay {
+  position: absolute;
+  bottom: 8px;
+  left: 10px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.6);
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+.cam-label {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.6);
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+.forecast-caption {
+  display: block;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #111;
+  margin: 6px 10px 8px;
+}
+#noaaUpdated {
+  text-transform: none;
+  font-weight: normal;
+  letter-spacing: normal;
+}
+/* Large section titles with the "As of ..." stamp stacked right-aligned below. */
+.sec-hdr {
+  display: block;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #111;
+  line-height: 1.15;
+}
+.sec-src {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #64748b;
+  margin-left: 6px;
+  vertical-align: middle;
+  white-space: nowrap;
+  text-decoration: underline;
+}
+.sec-asof {
+  display: block;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  margin-top: 2px;
+}
+.forecast-grid {
+  display: flex;
+  gap: 5px;
+  margin: 0 10px 10px;
+  position: relative;
+}
+/* Fixed row heights keep the five day columns aligned with the band labels */
+.fc-col { flex: 1; min-width: 0; text-align: center; font-size: 16px; }
+.fc-col > div { height: 30px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-top: 1px solid rgba(0,0,0,0.05); white-space: nowrap; }
+.fc-col > .fc-h { border-top: none; background: #94a3b8; color: #fff; font-weight: 700; border-radius: 6px 6px 0 0; }
+.fc-col > .fc-band { height: 20px; background: #cbd5e1; border-top: none; }
+.fc-col > .fc-hi { background: #fefce8; color: #92400e; font-weight: 600; border-top: none; }
+.fc-col > .fc-sd { background: #fffef5; }
+.fc-col > .fc-lo { background: #f1f5f9; color: #334155; font-weight: 600; border-top: none; }
+.fc-col > .fc-sn { background: #f8fafc; }
+.fc-col > .fc-tot { height: 62px; flex-direction: column; justify-content: flex-start; gap: 1px; background: #dde4ed; color: #1e293b; font-weight: 700; font-size: 13px; }
+.fc-col > :last-child { border-radius: 0 0 6px 6px; }
+.fc-col > .fc-hi.warm { background: #fefacd; }
+.fc-col > .fc-lo.cold { background: #dbeafe; }
+.fc-tot-label { align-self: stretch; box-sizing: border-box; margin-bottom: 3px; padding: 3px 0; background: #1e3a8a; color: #fff; font-size: 10px; font-weight: 700; line-height: 1.2; letter-spacing: 0; }
+/* A day with no total keeps the bar: its text is invisible, so the bar matches the others' height */
+.fc-tot-label.blank { color: transparent; user-select: none; }
+/* When a cell's text is wider than its cell (bigger Text size, narrow phone), fitForecastCells
+   stacks Snow under each amount and lets the total's label wrap; tight also shrinks the text. */
+.forecast-grid.measuring .mb-wrap { display: none; }
+.forecast-grid.stacked .fc-col > .fc-sd, .forecast-grid.stacked .fc-col > .fc-sn { height: 44px; flex-direction: column; line-height: 1.1; }
+.forecast-grid.stacked .fc-col > .fc-tot { height: 76px; line-height: 1.1; }
+.forecast-grid.stacked .fc-tot-label { white-space: normal; }
+.forecast-grid.stacked .fc-sp { display: none; }
+.forecast-grid.tight .fc-col { font-size: 13px; }
+.forecast-grid.tight .fc-col .snow-label, .forecast-grid.tight .fc-tot-label { font-size: 9px; }
+/* Band words span from the right edge of the first day to the left edge of the last */
+.fc-band-label { position: absolute; background: #cbd5e1; display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 2px; box-sizing: border-box; color: #334155; font-size: 10px; font-weight: 700; line-height: 1; pointer-events: none; }
+.no-temp-only.hidden { display: none; }
+/* DM Sans has no slashed-zero glyph, so draw the slash over the 0 */
+.z0 { position: relative; display: inline-block; }
+.z0::after { content: ''; position: absolute; left: 50%; top: 52%; width: 0.09em; height: 0.78em; background: currentColor; transform: translate(-50%, -50%) rotate(32deg); border-radius: 1px; }
+.weather-temp.hidden { display: none; }
+.snow-label { font-size: 13px; font-weight: 500; color: #64748b; }
+.mb-wrap { position: relative; display: inline-block; width: 0; overflow: visible; }
+.mb-gif { position: absolute; top: -14px; left: 2px; width: 32px; height: 32px; object-fit: contain; z-index: 10; }
+.fc-col > .fc-lo.has-cold-gif { padding-right: 4px; }
+.cold-gif { flex: 0 1 44px; width: 44px; min-width: 0; height: 32px; object-fit: contain; object-position: right bottom; align-self: flex-end; margin-right: 2px; }
+.forecast-grid.measuring .cold-gif { display: none; }
+.mb-gif[src$="shocked.jpg"] { filter: brightness(1.6); }
+/* Snow-groomer driving the N in NORTH on the header.
+   JS positions .header-groomer-wrap along the N path on every frame — using SVG
+   <animateMotion> + <foreignObject> doesn't play on iOS Safari. */
+.header-groomer-wrap {
+  position: absolute;
+  top: 0; left: 0;
+  width: 6%;                /* ~91 of the 1520 image units — the long axis of
+                               the groomer after it rotates to face the path */
+  aspect-ratio: 504 / 820;  /* Matches the source video (and the tuner) exactly
+                               so the baked mask isn't squashed. */
+  pointer-events: none;
+  z-index: 5;
+  transform-origin: center center;
+  will-change: transform;
+}
+.header-groomer-source { display: none; }
+.header-groomer-canvas {
+  display: block;
+  width: 100%; height: 100%;
+  /* Canvas aspect matches the video, so no object-fit / rotation needed here;
+     the JS tick adds +90° to the path angle (groomer faces up in the clip). */
+}
+/* Current Weather image overlay */
+.wx-ov-inner { display:flex; justify-content:space-between; align-items:flex-start; padding:8px 12px; color:#fff; }
+.wx-ov-lbl  { font-size:9px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; opacity:0.75; text-shadow:0 1px 3px rgba(0,0,0,0.6); }
+.wx-ov-cond { font-size:12px; font-weight:600; text-shadow:0 1px 3px rgba(0,0,0,0.6); margin-top:1px; }
+.wx-ov-temp { font-size:34px; font-weight:700; line-height:1; text-shadow:0 2px 5px rgba(0,0,0,0.6); margin-top:2px; }
+.wx-ov-right { text-align:right; display:flex; flex-direction:column; gap:5px; }
+.wx-ov-val  { font-size:12px; font-weight:600; text-shadow:0 1px 3px rgba(0,0,0,0.6); }
+@media (max-width: 390px) {
+  .wx-ov-inner { padding:5px 9px; }
+  .wx-ov-lbl  { font-size:7px; }
+  .wx-ov-cond { font-size:10px; }
+  .wx-ov-temp { font-size:24px; }
+  .wx-ov-val  { font-size:10px; }
+}
+/* Weather Alerts */
+.alert-card { margin:0 10px 6px; border-radius:8px; overflow:hidden; border:1px solid transparent; display:flex; }
+.alert-bar { width:5px; flex-shrink:0; }
+.alert-body { flex:1; padding:8px 10px 6px; }
+.alert-header { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
+.alert-title { font-weight:700; font-size:13px; }
+.alert-expires { font-size:11px; color:#64748b; font-weight:500; }
+.alert-details { display:flex; flex-direction:column; gap:5px; margin-bottom:6px; }
+.alert-detail-row { display:flex; gap:7px; align-items:baseline; }
+.detail-lbl { font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#94a3b8; flex-shrink:0; width:52px; }
+.detail-val { font-size:11px; color:#334155; line-height:1.4; }
+.alert-footer { display:flex; justify-content:flex-end; }
+.alert-link { font-size:11px; font-weight:600; text-decoration:none; }
+.alert-card.warning { background:#fff5f5; border-color:#fca5a5; }
+.alert-card.warning .alert-bar { background:#ef4444; }
+.alert-card.warning .alert-title { color:#991b1b; }
+.alert-card.warning .alert-link { color:#dc2626; }
+.alert-card.watch { background:#fff7ed; border-color:#fdba74; }
+.alert-card.watch .alert-bar { background:#f97316; }
+.alert-card.watch .alert-title { color:#9a3412; }
+.alert-card.watch .alert-link { color:#ea580c; }
+.alert-card.advisory { background:#fefce8; border-color:#fde047; }
+.alert-card.advisory .alert-bar { background:#eab308; }
+.alert-card.advisory .alert-title { color:#713f12; }
+.alert-card.advisory .alert-link { color:#ca8a04; }
+.settings-section {
+  margin: 16px 10px 24px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+.settings-section summary.settings-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.settings-section summary.settings-title::after {
+  content: '▸';
+  font-size: 12px;
+  transition: transform 0.2s;
+}
+.settings-section[open] summary.settings-title::after {
+  transform: rotate(90deg);
+}
+.settings-section[open] summary.settings-title {
+  margin-bottom: 10px;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+.settings-row:last-child { border-bottom: none; }
+.settings-row label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+  cursor: pointer;
+}
+.toggle-switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: #cbd5e1;
+  border-radius: 22px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.toggle-slider:before {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 3px;
+  top: 3px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+.toggle-switch input:checked + .toggle-slider { background: #64748b; }
+.toggle-switch input:checked + .toggle-slider:before { transform: translateX(18px); }
+.runs-basin { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #64748b; margin: 10px 0 2px; }
+.runs-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; }
+.runs-list .lift-row { align-items: flex-start; line-height: 1.2; }
+.runs-list .lift-open-dot { margin-top: 5px; }
+.run-status { display: block; color: #64748b; font-size: 13px; }
+.lift-row .run-name { min-width: 0; overflow-wrap: anywhere; }
+.lift-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 16px;
+  color: #334155;
+  padding: 2px 0;
+}
+.lift-open-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #22c55e;
+  flex-shrink: 0;
+}
+.lift-no-entry {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #ef4444;
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+.lift-no-entry::after {
+  content: '';
+  position: absolute;
+  width: 11px;
+  height: 1.5px;
+  background: #ef4444;
+  top: 50%;
+  left: -1px;
+  transform: translateY(-50%) rotate(-45deg);
+}
+@media (max-width: 480px) and (orientation: portrait) {
+  .forecast-grid { gap: 3px; }
+}
+#forecastGrid { container-type: inline-size; }
+@container (max-width: 340px) {
+  .fc-col { font-size: 12px; }
+  .fc-col .snow-label { font-size: 10px; }
+}
+.order-input {
+  width: 32px;
+  padding: 2px 4px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font-size: 12px;
+  text-align: center;
+  flex-shrink: 0;
+  color: #334155;
+  font-family: inherit;
+  -moz-appearance: textfield;
+}
+.order-input::-webkit-outer-spin-button,
+.order-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+</style>
+<script>
+// Settings > Text size scales the whole page (text and layout together) so everything stays aligned.
+(function () { const z = { large: 1.12, larger: 1.25 }[localStorage.getItem('textSize')]; if (z) { document.documentElement.style.zoom = z; document.documentElement.classList.add('text-big'); } })();
+</script>
+</head>
+<body>
+<div id="fb-root"></div>
+<script async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js#xfbml=1&version=v25.0&appId=1384187966848450"></script>
+<div class="container">
+
+<!-- Top bar -->
+<div class="top-bar">
+  <div style="position:relative;">
+    <a href="https://ski49n.com">
+      <img src="49header.png" alt="49° North" style="width:100%;display:block;" />
+    </a>
+    <!-- Snow-groomer driving the N in NORTH. JS drives motion + chroma-keys each
+         video frame onto a canvas so light snow pixels drop to transparent — works
+         on every browser, unlike SVG filters on HTML elements on iOS Safari. -->
+    <div class="header-groomer-wrap">
+      <video class="header-groomer-source" src="groomer.mp4"
+             autoplay loop muted playsinline preload="auto"></video>
+      <canvas class="header-groomer-canvas" width="252" height="410"></canvas>
+    </div>
+    <div id="currentWeatherOverlay" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(to bottom,rgba(0,0,0,0.45) 0%,transparent 75%);pointer-events:none;">
+      <div class="wx-ov-inner">
+        <div>
+          <div class="wx-ov-lbl">Current Summit Weather</div>
+          <div id="wxCondName" class="wx-ov-cond"></div>
+          <div id="wxTempLarge" class="wx-ov-temp"></div>
+        </div>
+        <div id="wxWindInfo" class="wx-ov-right"></div>
+      </div>
+    </div>
+  </div>
+  <a id="linkOpeningDays" href="opening-days.html" style="display:block;text-align:center;padding:7px 10px;font-size:14px;font-weight:600;color:#334155;text-decoration:none;background:#f1f5f9;border-bottom:1px solid #e2e8f0;line-height:1.35;">See when opening day has been in the past</a>
+  <a id="linkSnowReport" href="snowreport.html" style="display:block;text-align:center;padding:7px 10px;font-size:14px;font-weight:600;color:#334155;text-decoration:none;background:#f1f5f9;border-bottom:1px solid #e2e8f0;line-height:1.35;">View snow levels across the Northwest</a>
+  <div id="alertsSection" style="display:none;margin-top:6px;"></div>
+</div>
+
+<!-- Reorderable sections -->
+<div id="sectionsContainer" style="display:flex;flex-direction:column;gap:14px;padding-top:14px;">
+
+<div id="secw-specialNotes" class="reserving">
+  <div id="specialNotesSection" style="display:none;padding:6px 10px 7px;">
+    <div id="specialNotesHeader" style="cursor:pointer;">
+      <span class="sec-hdr">Special Notes from 49°</span>
+      <span id="specialNotesAsOf" class="sec-asof"></span>
+    </div>
+    <div id="specialNotesBody" style="margin-top:3px;">
+      <span id="specialNotesOverlayText" style="font-size:12px;color:#334155;line-height:1.5;"></span> <span onclick="document.getElementById('specialNotesHeader').click()" style="font-size:11px;color:#94a3b8;cursor:pointer;">(Click to hide/reopen)</span>
+    </div>
+    <div id="specialNotesDismissedHint">If a new special note is published, this section will reopen.</div>
+  </div>
+</div>
+
+<div id="secw-snowfall" class="reserving">
+  <div id="statsOverlay">Loading snow data...</div>
+</div>
+
+<div id="secw-forecast">
+<!-- Forecast cards -->
+<div class="forecast-caption"><a href="#" id="noaaForecastLink" class="sec-hdr" style="color:inherit;text-decoration:none;cursor:pointer;">NOAA Snow Forecast<span class="sec-src">Source</span></a><span id="noaaUpdated" class="sec-asof"></span></div>
+<div class="forecast-grid reserving" id="forecastGrid"></div>
+</div>
+
+<div id="forecastDetailToast" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:1000;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;">
+  <div id="forecastDetailCard" style="position:relative;background:#fff;color:#1f2937;border-radius:12px;padding:16px 18px 18px;font-size:14px;line-height:1.55;width:100%;max-width:520px;margin:24px 0;box-shadow:0 10px 30px rgba(0,0,0,0.2);">
+    <button id="forecastDetailClose" type="button" aria-label="Close" style="position:absolute;top:8px;right:10px;background:transparent;color:#334155;border:none;font-size:22px;line-height:1;padding:4px 8px;cursor:pointer;">×</button>
+    <div style="font-weight:700;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#111;margin-bottom:4px;padding-right:28px;">NOAA Detailed Forecast</div>
+    <a href="https://forecast.weather.gov/MapClick.php?lon=-117.56499767303468&lat=48.285800530169524" target="_blank" style="font-size:12px;color:#2563eb;text-decoration:none;">View full NOAA forecast ⧉</a>
+    <div id="forecastDetailBody" style="margin-top:12px;"></div>
+  </div>
+</div>
+
+<div id="secw-lifts" class="reserving">
+<!-- Lift Status -->
+<div id="groomingSection" style="display:none;margin:0 10px 10px;">
+  <div style="margin-bottom:6px;">
+    <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" class="sec-hdr" style="text-decoration:none;">Lifts &amp; Runs<span class="sec-src">Source</span></a>
+    <span id="liftsAsOf" class="sec-asof"></span>
+  </div>
+  <div id="liftsGrid" style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:2px 12px;"><span style="font-size:12px;color:#94a3b8;">Loading...</span></div>
+  <div id="runsGrid"></div>
+</div>
+</div>
+
+<div id="secw-webcams">
+<div style="margin:0 10px 6px;">
+  <span class="sec-hdr">Webcams<a href="#" id="posePhotoLink" class="sec-src" style="text-decoration:underline;color:#64748b;">Pose for a photo</a><img src="assets/new-badge.png" alt="NEW" style="height:34px;vertical-align:middle;margin-left:6px;"></span>
+</div>
+<!-- Pose-for-a-photo popup -->
+<div id="poseToast" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:1000;align-items:center;justify-content:center;padding:16px;">
+  <div style="position:relative;background:#fff;color:#1f2937;border-radius:12px;padding:16px 18px 18px;font-size:15px;line-height:1.55;width:100%;max-width:380px;box-shadow:0 10px 30px rgba(0,0,0,0.2);">
+    <button id="poseToastClose" type="button" aria-label="Close" style="position:absolute;top:8px;right:10px;background:transparent;color:#334155;border:none;font-size:22px;line-height:1;padding:4px 8px;cursor:pointer;">×</button>
+    <div style="font-weight:700;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#111;margin-bottom:10px;padding-right:28px;">Pose for a webcam photo</div>
+    <div style="font-size:13.5px;color:#334155;margin-bottom:10px;">Stand in front of a webcam and your photo will be taken when the timer ends.</div>
+    <div style="display:flex;gap:6px;margin-bottom:12px;" id="poseCamPicker">
+      <button type="button" class="pose-cam-btn" data-cam="lodge" style="flex:1;padding:8px 6px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:14px;font-weight:600;color:#1f2937;cursor:pointer;">Lodge</button>
+      <button type="button" class="pose-cam-btn" data-cam="summit" style="flex:1;padding:8px 6px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:14px;font-weight:600;color:#1f2937;cursor:pointer;">Summit</button>
+      <button type="button" class="pose-cam-btn" data-cam="sunrise" style="flex:1;padding:8px 6px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-size:14px;font-weight:600;color:#1f2937;cursor:pointer;">Chair 5</button>
+    </div>
+    <div id="poseStage" style="position:relative;border-radius:12px 12px 0 0;overflow:hidden;background:#0f172a;aspect-ratio:16/9;">
+      <img id="poseBgImg" alt="Recent webcam shot" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:opacity 0.15s ease;" />
+      <div id="poseFlash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity 0.15s ease;"></div>
+      <div id="poseFrameCaption" style="position:absolute;top:8px;left:10px;font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.8),0 0 2px rgba(0,0,0,0.7);pointer-events:none;letter-spacing:0.02em;">—</div>
+      <button id="poseReturnLatest" type="button" style="position:absolute;top:8px;right:10px;background:rgba(15,23,42,0.75);color:#fff;border:none;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;display:none;">↩ Return to latest</button>
+      <button id="poseArrowPrev" type="button" aria-label="Older photo" style="position:absolute;top:50%;left:6px;transform:translateY(-50%);background:rgba(15,23,42,0.55);color:#fff;border:none;border-radius:50%;width:38px;height:38px;font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;">◀</button>
+      <button id="poseArrowNext" type="button" aria-label="Newer photo" style="position:absolute;top:50%;right:6px;transform:translateY(-50%);background:rgba(15,23,42,0.55);color:#fff;border:none;border-radius:50%;width:38px;height:38px;font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;">▶</button>
+    </div>
+    <div id="poseCountdownBand" style="background:#f1f5f9;border-radius:0 0 12px 12px;padding:10px 12px;margin-bottom:10px;display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap;">
+      <span id="poseCountdownLabel" style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:#64748b;font-weight:700;">Next photo in</span>
+      <span id="poseCountdown" style="font-size:28px;font-weight:800;letter-spacing:-0.02em;color:#0f172a;font-variant-numeric:tabular-nums;line-height:1;">—:—</span>
+      <span id="poseCountdownSub" style="font-size:12.5px;color:#475569;">at —</span>
+    </div>
+    <div id="poseSaveHint" style="font-size:12.5px;color:#475569;line-height:1.5;">
+      To save a photo: <strong>Press &amp; hold</strong> it on a phone or <strong>right-click</strong> it on a computer then choose <em>Save Image</em>. Or <a id="poseResultDownload" href="#" target="_blank" style="color:#2563eb;text-decoration:underline;">open the full-size version</a>.
+    </div>
+  </div>
+</div>
+<!-- Webcam sections -->
+<div id="webcamSections">
+<div class="section">
+  <div id="lodgeLiveLink" class="cam-img-wrap">
+    <img id="lodgeLiveImage" src="https://www.ski49n.com/webcams/lodge.jpg" alt="Lodge Webcam" width="1600" height="900" />
+  </div>
+  <div id="lodgeAnimationContainer" style="display:none;position:relative;">
+    <img id="lodgeAnimationFrame" src="" alt="Timelapse frame" style="width:100%;display:block;" />
+    <img id="lodgeAnimationFrameB" src="" alt="" style="width:100%;display:block;position:absolute;top:0;left:0;opacity:0;transition:opacity 0.6s ease;" />
+    <!-- Tap zones: back (left 30%), pause/play (middle 40%), forward (right 30%) -->
+    <div id="lodgeTapBack" style="position:absolute;top:25%;left:0;width:30%;height:75%;z-index:13;cursor:pointer;"><div class="lodge-ctrl-icon"><svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><path d="M6 6h2v12H6zm3.5 6L18 6v12z"/></svg></div></div>
+    <div id="lodgeTapPause" style="position:absolute;top:25%;left:30%;width:40%;height:75%;z-index:13;cursor:pointer;"><div id="lodgeCtrlPauseIcon" class="lodge-ctrl-icon"><svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></div></div>
+    <div id="lodgeTapFwd" style="position:absolute;top:25%;left:70%;width:30%;height:75%;z-index:13;cursor:pointer;"><div class="lodge-ctrl-icon"><svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><path d="M6 18l8.5-6L6 6v12zm10-12v12h2V6z"/></svg></div></div>
+    <div id="lodgeTimeLabel" class="lodge-time-label">
+      <span style="float:right;"><span id="lodgeFrameCount">0</span>/<span id="lodgeFrameTotal">0</span></span>
+    </div>
+    <div id="lodgeAnimationOverlay" class="tl-overlay"></div>
+    <div id="lodgeProgressTrack" class="lodge-prog-track">
+      <div id="lodgeProgressBar" class="lodge-prog-fill"></div>
+    </div>
+  </div>
+  <div id="lodgeCamLabel" class="cam-label">Lodge</div>
+  <button id="lodgeTimelapseButton" type="button" class="cam-pill" style="top:36px;">▶ Timelapse</button>
+  <button id="lodgeBackButton" type="button" class="cam-pill" style="top:36px;display:none;">← Back</button>
+  <div id="lodgeDailyToast" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:1000;align-items:center;justify-content:center;padding:16px;">
+    <div id="lodgeDailyCard" style="position:relative;background:#fff;color:#111;border-radius:12px;padding:20px 22px;font-size:16px;line-height:1.5;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,0.25);">
+      <button id="lodgeDailyCloseButton" type="button" aria-label="Close" style="position:absolute;top:8px;right:10px;background:transparent;color:#334155;border:none;font-size:26px;line-height:1;padding:4px 8px;cursor:pointer;">×</button>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:14px;">
+        <div id="tlPopupTitle" style="font-size:17px;font-weight:700;">View a timelapse video of&hellip;</div>
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="recent24" value="recent24" style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">latest 24hrs</label>
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="recent48" value="recent48" checked style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">latest 48hrs</label>
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;font-weight:600;"><input type="radio" name="tlMode" class="tl-mode" data-mode="daily" value="daily" style="accent-color:#2563eb;width:18px;height:18px;cursor:pointer;">multiple days</label>
+      </div>
+      <div id="lodgeDailyToastText" style="text-align:center;font-size:14px;color:#334155;white-space:pre-line;"></div>
+      <label id="tlSkipDarkRow" style="display:none;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-size:13px;color:#334155;cursor:pointer;">
+        <input type="checkbox" id="tlSkipDark" style="accent-color:#2563eb;width:16px;height:16px;cursor:pointer;">
+        Skip dark hours
+      </label>
+      <input type="hidden" id="recentDuration" value="0.5">
+      <div id="tlRecentOptions" style="display:none;"></div>
+      <div id="tlDailyOptions" style="display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;margin-top:16px;font-size:15px;">
+        <label for="timelapseStartDate">Start date</label>
+        <select id="timelapseStartDate" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:15px;color:#111;background:#fff;"></select>
+        <label for="timelapseEndDate">End date</label>
+        <select id="timelapseEndDate" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:15px;color:#111;background:#fff;"></select>
+        <input type="hidden" id="timelapseDuration" value="0.5">
+      </div>
+      <div id="lodgeDailyEstimate" style="text-align:center;margin-top:14px;font-size:13px;color:#64748b;"></div>
+      <div style="display:flex;justify-content:center;margin-top:14px;">
+        <button id="lodgeDailyGoButton" type="button" style="background:#2563eb;color:#fff;border:none;border-radius:22px;padding:9px 22px;cursor:pointer;font-size:15px;font-weight:600;">View time-lapse</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="section" id="summitSection">
+  <div class="cam-img-wrap">
+    <img id="summitLiveImage" src="https://www.ski49n.com/webcams/summit.jpg" alt="Summit Webcam" width="1600" height="900" />
+  </div>
+  <div class="cam-label">Summit</div>
+  <button id="summitTimelapseButton" type="button" class="cam-pill" style="top:36px;display:none;">▶ Timelapse</button>
+</div>
+<div class="section">
+  <div class="cam-img-wrap">
+    <img id="sunriseLiveImage" src="https://www.ski49n.com/webcams/sunrise.jpg" alt="Chair 5 Webcam" width="1600" height="900" />
+  </div>
+  <div class="cam-label">Chair 5</div>
+  <button id="sunriseTimelapseButton" type="button" class="cam-pill" style="top:36px;display:none;">▶ Timelapse</button>
+  <div id="sunriseFromOverlay" class="cam-from-overlay" style="display:none;"></div>
+</div>
+</div>
+</div>
+
+<div id="secw-facebook">
+<!-- Facebook Feed -->
+<div id="facebookFeed" style="margin:10px 10px 4px;">
+  <div class="forecast-caption" style="margin:6px 0 8px;"><span><a href="https://www.facebook.com/ski49n" target="_blank" style="color:inherit;text-decoration:none;">49° North on Facebook ⧉</a></span></div>
+  <div style="overflow:hidden; height:480px;">
+    <div style="margin-top:-130px;">
+      <div class="fb-page" data-href="https://www.facebook.com/ski49n" data-tabs="timeline" data-width="" data-height="640" data-small-header="true" data-adapt-container-width="true" data-hide-cover="true" data-show-facepile="false"><blockquote cite="https://www.facebook.com/ski49n" class="fb-xfbml-parse-ignore"><a href="https://www.facebook.com/ski49n">49 Degrees North</a></blockquote></div>
+    </div>
+  </div>
+</div>
+</div>
+
+</div>
+
+<!-- Settings -->
+<details class="settings-section">
+  <summary class="settings-title">Change what I see above</summary>
+  <div class="settings-row" style="padding-bottom:2px;">
+    <label style="color:#334155;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;">Show These Sections</label>
+  </div>
+  <div id="settingsRows" style="display:flex;flex-direction:column;">
+  <div class="settings-row" style="order:-2;">
+    <label for="toggleCurrentWeather">Current Weather (over image)</label>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleCurrentWeather" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div class="settings-row" style="order:-1;">
+    <label for="toggleAlerts">Weather Alerts (when active)</label>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleAlerts" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div class="settings-row" style="order:-1;">
+    <label for="toggleLinkOpeningDays">Link: Opening day history</label>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleLinkOpeningDays" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div class="settings-row" style="order:-1;">
+    <label for="toggleLinkSnowReport">Link: Northwest snow levels</label>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleLinkSnowReport" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div id="srow-specialNotes" class="settings-row" style="order:1;">
+    <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+      <input type="number" id="order-specialNotes" class="order-input" min="1" max="6" value="1" style="display:none;">
+      <label for="toggleSpecialNotes" style="cursor:pointer;">Special Notes</label>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleSpecialNotes" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div id="srow-snowfall" class="settings-row" style="order:2;">
+    <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+      <input type="number" id="order-snowfall" class="order-input" min="1" max="6" value="2" style="display:none;">
+      <label for="toggleConditions" style="cursor:pointer;">Snow Conditions</label>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleConditions" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div id="srow-forecast" class="settings-row" style="order:3;">
+    <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+      <input type="number" id="order-forecast" class="order-input" min="1" max="6" value="3" style="display:none;">
+      <label for="toggleForecast" style="cursor:pointer;">NOAA Snow Forecast</label>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleForecast" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div id="srow-forecastTemps" class="settings-row" style="order:3;padding-left:16px;">
+    <label for="toggleWeather">Temps in Forecast</label>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleWeather" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div id="srow-lifts" class="settings-row" style="order:4;">
+    <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+      <input type="number" id="order-lifts" class="order-input" min="1" max="6" value="4" style="display:none;">
+      <label for="toggleGrooming" style="cursor:pointer;">Lift Status</label>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleGrooming" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div id="srow-webcams" class="settings-row" style="order:5;">
+    <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+      <input type="number" id="order-webcams" class="order-input" min="1" max="6" value="5" style="display:none;">
+      <label for="toggleWebcams" style="cursor:pointer;">Webcams</label>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleWebcams" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div id="srow-facebook" class="settings-row" style="order:6;">
+    <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+      <input type="number" id="order-facebook" class="order-input" min="1" max="6" value="6" style="display:none;">
+      <label for="toggleFacebook" style="cursor:pointer;">Facebook Feed</label>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleFacebook" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  </div>
+  <div class="settings-row" style="border-top:2px solid #e2e8f0;margin-top:4px;padding-top:11px;">
+    <label for="toggleCustomOrder" style="font-style:italic;color:#64748b;">Change Default Order</label>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleCustomOrder">
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div class="settings-row" style="border-top:1px solid #e2e8f0;margin-top:4px;padding-top:11px;">
+    <label for="textSizeSelect">Text size</label>
+    <select id="textSizeSelect" style="padding:3px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;color:#334155;background:#fff;">
+      <option value="normal">Normal</option>
+      <option value="large">Large</option>
+      <option value="larger">Larger</option>
+    </select>
+  </div>
+</details>
+
+</div>
+
+<script>
+const statsOverlay = document.getElementById('statsOverlay');
+
+// Shown beside the lowest overnight low when it is under COLD_GIF_UNDER_F; add more files and one is picked at random
+const _coldGifs = ['frozen.gif'];
+const COLD_GIF_UNDER_F = 20;
+const _snowGifs = ['angel.gif','dog.gif','mind_blown.gif','peanuts.gif','shocked.jpg'];
+const TEXT_ZOOM = { normal: 1, large: 1.12, larger: 1.25 };
+const textSizeSelect = document.getElementById('textSizeSelect');
+textSizeSelect.value = TEXT_ZOOM[localStorage.getItem('textSize')] ? localStorage.getItem('textSize') : 'normal';
+textSizeSelect.addEventListener('change', () => {
+  localStorage.setItem('textSize', textSizeSelect.value);
+  document.documentElement.style.zoom = TEXT_ZOOM[textSizeSelect.value] === 1 ? '' : TEXT_ZOOM[textSizeSelect.value];
+  document.documentElement.classList.toggle('text-big', TEXT_ZOOM[textSizeSelect.value] !== 1);
+  requestAnimationFrame(placeForecastBands);
+});
+
+// Running snow totals row: off for now (unclear whether it reads as daily or weekly)
+const SHOW_TOTALS = true;
+
+function slashZeros(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (walker.currentNode.nodeValue.includes('0')) nodes.push(walker.currentNode);
+  for (const n of nodes) {
+    const frag = document.createDocumentFragment();
+    n.nodeValue.split(/(0)/).forEach(part => {
+      if (part === '0') { const z = document.createElement('span'); z.className = 'z0'; z.textContent = '0'; frag.appendChild(z); }
+      else if (part) frag.appendChild(document.createTextNode(part));
+    });
+    n.replaceWith(frag);
+  }
+}
+
+function fitForecastCells(grid) {
+  const overflowing = () => {
+    grid.classList.add('measuring');
+    const over = [...grid.querySelectorAll('.fc-col > div, .fc-tot-label')].some(el => el.scrollWidth > el.clientWidth + 1);
+    grid.classList.remove('measuring');
+    return over;
+  };
+  grid.classList.remove('stacked', 'tight');
+  if (!overflowing()) return;
+  grid.classList.add('stacked');
+  if (overflowing()) grid.classList.add('tight');
+}
+
+function placeForecastBands() {
+  const grid = document.getElementById('forecastGrid');
+  if (!grid || !grid.offsetParent) return;
+  fitForecastCells(grid);
+  // offset* values are relative to the grid and unaffected by the Text size zoom
+  grid.querySelectorAll('.fc-band-label').forEach(label => {
+    const bands = grid.querySelectorAll(`.fc-col .fc-band[data-band="${label.dataset.band}"]`);
+    if (!bands.length) return;
+    const first = bands[0], last = bands[bands.length - 1];
+    const inset = bands.length > 2;
+    Object.assign(label.style, {
+      left: `${first.offsetLeft}px`, top: `${first.offsetTop}px`,
+      width: `${last.offsetLeft + last.offsetWidth - first.offsetLeft}px`, height: `${first.offsetHeight}px`,
+      paddingLeft: inset ? `${first.offsetWidth}px` : '6px', paddingRight: inset ? `${last.offsetWidth}px` : '6px',
+    });
+  });
+}
+window.addEventListener('resize', placeForecastBands);
+
+function randomSnowGif() {
+  const name = _snowGifs[Math.floor(Math.random() * _snowGifs.length)];
+  const size = { 'peanuts.gif': 56, 'shocked.jpg': 48 }[name] || 32;
+  return { src: 'snow_gifs/' + name, size };
+}
+
+function sameDay(a, b) {
+  return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+}
+function dateLabel(date, hourStr) {
+  const today = new Date(), yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (sameDay(date, today)) return `Today ${hourStr}`;
+  if (sameDay(date, yesterday)) return `Yesterday ${hourStr}`;
+  const mo = (date.getMonth()+1).toString().padStart(2,'0');
+  const dy = date.getDate().toString().padStart(2,'0');
+  return `${mo}/${dy} ${hourStr}`;
+}
+// Resort report time, e.g. "06/25/26 2:10pm" -> "Today @ 2pm" / "110 days ago, 06/25 @ 2pm"
+function formatUpdated(str) {
+  const match = str.match(/(\d+)\/(\d+)\/(\d+)\s+(\d+):(\d+)(am|pm)/i);
+  if (!match) return str;
+  const [, mo, dy, yr, hr, min, ampm] = match;
+  const updated = new Date(2000 + parseInt(yr), parseInt(mo)-1, parseInt(dy));
+  const today = new Date(); today.setHours(0,0,0,0);
+  updated.setHours(0,0,0,0);
+  const diffDays = Math.round((today - updated) / 86400000);
+  const dateStr = `${mo.padStart(2,'0')}/${dy.padStart(2,'0')}`;
+  // Round to nearest hour
+  let h = parseInt(hr), isPM = ampm.toLowerCase() === 'pm';
+  if (isPM && h !== 12) h += 12; else if (!isPM && h === 12) h = 0;
+  if (parseInt(min) >= 30) h = (h + 1) % 24;
+  const rAmPm = h >= 12 ? 'pm' : 'am';
+  const timeStr = `@ ${h % 12 || 12}${rAmPm}`;
+  if (diffDays === 0) return `Today ${timeStr}`;
+  if (diffDays === 1) return `Yesterday ${timeStr}`;
+  return `${diffDays} days ago, ${dateStr} ${timeStr}`;
+}
+
+function asOfHtml(label) {
+  const isToday = label.startsWith('Today');
+  return `<span style="color:${isToday ? '#888' : '#ef4444'};">As of ${label}</span>`;
+}
+
+// One retry with a short backoff absorbs transient network blips / brief Pages redeploys
+// without the user seeing a "Failed to fetch" on first paint.
+async function fetchRetry(url, init = {}, tries = 2, delayMs = 1500) {
+  let lastErr;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(url, init);
+      if (res.ok || (res.status >= 400 && res.status < 500)) return res;
+      lastErr = new Error('HTTP ' + res.status);
+    } catch (err) {
+      lastErr = err;
+    }
+    if (i < tries - 1) await new Promise(r => setTimeout(r, delayMs));
+  }
+  throw lastErr;
+}
+
+// Single fetch for all ski49n.com data via Cloudflare Worker
+let _workerData = null;
+async function fetchWorker() {
+  if (_workerData) return _workerData;
+  const res = await fetchRetry('https://49.todd-0ce.workers.dev?t=' + Date.now());
+  _workerData = await res.json();
+  return _workerData;
+}
+
+async function loadStats() {
+  try {
+    const data = await fetchWorker();
+    const t = data.totals;
+    if (!t) { statsOverlay.textContent = "Data Error"; return; }
+
+    const stats = [
+      { label: '12h',   val: t["12h"]       },
+      { label: '24h',   val: t["24h"]       },
+      { label: '48h',   val: t["48h"]       },
+      { label: '72h',   val: t["72h"]       },
+      { label: 'Depth', val: t.summitDepth  },
+    ].filter(s => s.val !== undefined && s.val !== null && s.val !== '');
+
+    statsOverlay.innerHTML = `
+      <div class="stats-header">
+        <a href="https://www.ski49n.com/mountain-info/expanded-conditions" target="_blank" class="sec-hdr" style="text-decoration:none;">Latest Snowfall<span class="sec-src">Source</span></a>
+        <span class="sec-asof">${asOfHtml(formatUpdated(t.updated || ''))}</span>
+      </div>
+      <div class="stats-table">
+        <div class="stats-row stat-labels">${stats.map(s => {
+          const mb = s.label === '12h' && parseFloat(s.val) >= 5
+            ? (() => { const g = randomSnowGif(); return `<span class="mb-wrap"><img class="mb-gif" src="${g.src}" style="width:${g.size}px;height:${g.size}px;" alt=""/></span>`; })()
+            : '';
+          return `<div>${s.label}${mb}</div>`;
+        }).join('')}</div>
+        <div class="stats-row stat-values">${stats.map(s => `<div>${s.val}" <span class="snow-label">Snow</span></div>`).join('')}</div>
+      </div>
+    `;
+    slashZeros(statsOverlay.querySelector('.stat-values'));
+  } catch(e) {
+    statsOverlay.textContent = "Data Error";
+  }
+}
+
+// Full periods from the latest NOAA fetch — read by the detail popup.
+let _forecastPeriods = [];
+
+function highlightForecastText(text) {
+  const escape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const matches = [];
+  // Snow phrases first (longest / most specific wins over bare "snow"):
+  //   "chance of snow" / "slight chance of snow" / "30 percent chance of snow"
+  //   "chance of precipitation is 60%"
+  //   "snow likely"
+  //   "snow accumulation" / "new snow accumulation of"
+  //   "snow showers"
+  const snowPhraseRe = /\b(?:chance\s+of\s+precipitation\s+is\s+\d+\s*%|(?:\d+\s+percent\s+|slight\s+)?chance\s+of\s+snow(?:\s+showers?)?|snow\s+likely|(?:new\s+|total\s+(?:daytime\s+|nighttime\s+)?)?snow\s+accumulation(?:\s+of)?|snow\s+showers?)(?!\w)/gi;
+  for (const m of text.matchAll(snowPhraseRe)) {
+    matches.push({ start: m.index, end: m.index + m[0].length, cls: 'fc-inch-snow' });
+  }
+  // Bare snow / snowfall / snowing / snowy / snowflakes
+  for (const m of text.matchAll(/\bsnow(?:fall|ing|y|flakes?)?\b/gi)) {
+    matches.push({ start: m.index, end: m.index + m[0].length, cls: 'fc-inch-snow' });
+  }
+  // amount + inch(es): "3 inches", "2 to 4 inches", "around 3 inches",
+  // "less than an inch", "a few inches", "a tenth of an inch", etc.
+  const inchRe = /\b(?:(?:less than|around|up to|about|roughly|approximately)\s+)?(?:(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s*(?:to|-)\s*(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))?|an|half\s+an|a\s+half|a\s+quarter|a\s+tenth|a\s+couple(?:\s+of)?|a\s+few|several)\s+(?:of\s+an\s+)?inch(?:es)?\b/gi;
+  for (const m of text.matchAll(inchRe)) {
+    matches.push({ start: m.index, end: m.index + m[0].length, cls: 'fc-inch' });
+  }
+  // Any bare inch/inches not already covered
+  for (const m of text.matchAll(/\binch(?:es)?\b/gi)) {
+    const start = m.index, end = start + m[0].length;
+    if (!matches.some(x => x.start <= start && x.end >= end)) {
+      matches.push({ start, end, cls: 'fc-inch' });
+    }
+  }
+  // Orange alerts: strong wind (gusts or speeds of 35 mph or more, "windy")
+  // and cold (a low under 20°F, or a high or wind chill of 10°F or below).
+  const ALERT_WIND_MPH = 35, ALERT_COLD_F = 10, ALERT_LOW_UNDER_F = 20;
+  const alertAt = (m) => matches.push({ start: m.index, end: m.index + m[0].length, cls: 'fc-alert' });
+  for (const m of text.matchAll(/\bgusts\s+as\s+high\s+as\s+(\d+)\s+mph\b/gi)) {
+    if (+m[1] >= ALERT_WIND_MPH) alertAt(m);
+  }
+  for (const m of text.matchAll(/\b(\d+)(?:\s+to\s+(\d+))?\s+mph\b/gi)) {
+    if (Math.max(+m[1], +(m[2] || 0)) >= ALERT_WIND_MPH) alertAt(m);
+  }
+  for (const m of text.matchAll(/\b(?:very\s+)?windy\b/gi)) alertAt(m);
+  const tempVal = v => /zero/i.test(v) ? 0 : +v;
+  for (const m of text.matchAll(/\b(high|low|temperature)\s+(?:(?:rising|falling)\s+to\s+)?(?:near|around)\s+(-?\d+|zero)(?![\w])/gi)) {
+    const v = tempVal(m[2]);
+    if (/^low$/i.test(m[1]) ? v < ALERT_LOW_UNDER_F : v <= ALERT_COLD_F) alertAt(m);
+  }
+  for (const m of text.matchAll(/\bwind\s+chill\s+values?\s+as\s+low\s+as\s+(-?\d+|zero)(?![\w])/gi)) {
+    if (tempVal(m[1]) <= ALERT_COLD_F) alertAt(m);
+  }
+  // Rename the snow-tagged entries now that overlaps are resolved
+  matches.forEach(m => { if (m.cls === 'fc-inch-snow') m.cls = 'fc-snow'; });
+  // Sort by start; longer match wins on ties so phrase beats bare "snow"
+  matches.sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
+  const kept = [];
+  for (const m of matches) {
+    if (kept.length && m.start < kept[kept.length - 1].end) continue;
+    kept.push(m);
+  }
+  let out = '', pos = 0;
+  for (const m of kept) {
+    out += escape(text.slice(pos, m.start));
+    out += `<mark class="${m.cls}">${escape(text.slice(m.start, m.end))}</mark>`;
+    pos = m.end;
+  }
+  out += escape(text.slice(pos));
+  return out;
+}
+
+function openForecastDetail() {
+  const body = document.getElementById('forecastDetailBody');
+  if (!_forecastPeriods.length) {
+    body.innerHTML = '<div style="color:#64748b;">Forecast text not loaded yet.</div>';
+  } else {
+    body.innerHTML = _forecastPeriods.map(p => {
+      const text = (p.detailedForecast || '').trim();
+      if (!text) return '';
+      return `<div class="fc-day"><div class="fc-day-name">${p.name}</div><div class="fc-day-text">${highlightForecastText(text)}</div></div>`;
+    }).join('');
+  }
+  document.getElementById('forecastDetailToast').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+
+function closeForecastDetail() {
+  document.getElementById('forecastDetailToast').style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+// Load 5-day snowfall forecast from NWS MapClick (mountain-elevation-aware)
+async function loadForecast() {
+  try {
+    const res = await fetchRetry('https://forecast.weather.gov/MapClick.php?lon=-117.56499767303468&lat=48.285800530169524&FcstType=json');
+    const data = await res.json();
+
+    const names  = data.time.startPeriodName;
+    const labels = data.time.tempLabel;   // "High" or "Low"
+    const temps  = data.data.temperature;
+    const texts  = data.data.text;
+
+    const starts = data.time.startValidTime || [];
+    const allPeriods = names.map((name, i) => ({
+      name,
+      start: starts[i],
+      temperature: parseInt(temps[i]) || null,
+      detailedForecast: texts[i] || '',
+      isDaytime: labels[i] === 'High'
+    }));
+    _forecastPeriods = allPeriods;
+    const periods = allPeriods.slice(0, 10);
+
+    function extractSnow(detail) {
+      // MapClick: "Total daytime/nighttime snow accumulation of X"
+      // Gridpoint fallback: "new snow accumulation of X"
+      const match = detail.match(/(?:Total (?:daytime|nighttime) snow accumulation|new snow accumulation) of ([^.]+)/i);
+      if (!match) return '';
+      let s = match[1].trim().toLowerCase().replace(/\s*possible\s*$/, '').trim();
+
+      // Idiomatic phrasings first — these have to match before we rewrite number words into digits,
+      // or "an inch or two" turns into "an inch or 2" and the idiom is lost.
+      if (/less than half an inch/.test(s)) return '< .5"';
+      if (/less than an inch/.test(s)) return '< 1"';
+      if (/an inch or less/.test(s)) return '< 1"';
+      if (/an inch or two|inch or two/.test(s)) return '1-2"';
+      if (/around an inch/.test(s)) return '~1"';
+      if (/a couple of inches|a couple inches/.test(s)) return '~2"';
+      if (/a few inches/.test(s)) return '2-4"';
+      if (/several inches/.test(s)) return '3-5"';
+
+      // NWS spells small numbers out. Normalize so the digit-based patterns below cover both.
+      const WORDS = { one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10' };
+      s = s.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\b/g, (_, w) => WORDS[w]);
+
+      const ltMatch = s.match(/less than (\d+(?:\.\d+)?) inch/);
+      if (ltMatch) return `< ${ltMatch[1]}"`;
+      const rangeMatch = s.match(/(\d+) to (\d+) inch/) || s.match(/between (\d+) and (\d+) inch/);
+      if (rangeMatch) return `${rangeMatch[1]}-${rangeMatch[2]}"`;
+      const aroundMatch = s.match(/around (\d+) inch/);
+      if (aroundMatch) return `~${aroundMatch[1]}"`;
+      const upToMatch = s.match(/up to (\d+(?:\.\d+)?) inch/);
+      if (upToMatch) return `up to ${upToMatch[1]}"`;
+      if (/half an inch/.test(s)) return '0.5"';
+      const singleMatch = s.match(/^(\d+(?:\.\d+)?) inch/);
+      if (singleMatch) return `${singleMatch[1]}"`;
+
+      return s;
+    }
+
+    // NWS swaps weekdays for holiday names ("Columbus Day"), which overflow the card header
+    function weekdayFor(period) {
+      if (period.start) return new Date(period.start).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'America/Los_Angeles' });
+      return shortDayName(period.name);
+    }
+
+    function shortDayName(name) {
+      const clean = name.replace(/ Night$/, '').replace('This Afternoon', 'Today').replace('Tonight', 'Today');
+      const map = { Monday:'Mon', Tuesday:'Tue', Wednesday:'Wed', Thursday:'Thu', Friday:'Fri', Saturday:'Sat', Sunday:'Sun', Today:'Today' };
+      return map[clean] || clean;
+    }
+
+    function parseRange(formatted) {
+      if (!formatted) return { min: 0, max: 0 };
+      if (formatted === '< .5"') return { min: 0, max: 0.5 };
+      const lt = formatted.match(/^< (\d+(?:\.\d+)?)"$/);
+      if (lt) return { min: 0, max: parseFloat(lt[1]) };
+      const range = formatted.match(/^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)"$/);
+      if (range) return { min: parseFloat(range[1]), max: parseFloat(range[2]) };
+      const around = formatted.match(/^~(\d+(?:\.\d+)?)"$/);
+      if (around) return { min: parseFloat(around[1]), max: parseFloat(around[1]) };
+      const upTo = formatted.match(/^up to (\d+(?:\.\d+)?)"$/);
+      if (upTo) return { min: 0, max: parseFloat(upTo[1]) };
+      const single = formatted.match(/^(\d+(?:\.\d+)?)"$/);
+      if (single) return { min: parseFloat(single[1]), max: parseFloat(single[1]) };
+      return { min: 0, max: 0 };
+    }
+
+    function formatCumulative(min, max) {
+      const fMin = Math.floor(min);
+      const fMax = Math.floor(max);
+      if (fMin === 0 && fMax === 0) return '';
+      if (fMin === fMax) return `${fMin}"`;
+      return `${fMin}-${fMax}"`;
+    }
+
+    function needsMindBlown(formatted) {
+      if (!formatted) return false;
+      return parseRange(formatted).max >= 5;
+    }
+
+    const _g = randomSnowGif();
+    const mbGif = `<span class="mb-wrap"><img class="mb-gif" src="${_g.src}" style="width:${_g.size}px;height:${_g.size}px;" alt=""/></span>`;
+    // Every cell that earns the GIF gets an empty slot; after the table is drawn only the
+    // biggest one gets it (a tie goes to a total), so the table never shows more than one.
+    const gifSlot = f => needsMindBlown(f) ? `<span class="mb-slot" data-max="${parseRange(f).max}"></span>` : '';
+
+    const noaaUpdated = document.getElementById('noaaUpdated');
+    if (noaaUpdated) {
+      const now = new Date();
+      let hr = now.getHours(), ampm = hr >= 12 ? 'pm' : 'am';
+      hr = hr % 12 || 12;
+      noaaUpdated.innerHTML = asOfHtml(dateLabel(now, `@ ${hr}${ampm}`));
+    }
+
+    const grid = document.getElementById('forecastGrid');
+    grid.innerHTML = '';
+    let cumMin = 0, cumMax = 0, hasAnyTotal = false;
+    const tempHidden = localStorage.getItem('showWeather') !== 'false' ? '' : ' hidden';
+
+    // Hide snow amounts under 1" (treat as 0, don't display)
+    function filterSnow(s) {
+      if (!s) return '';
+      return parseRange(s).max < 1 ? '' : s;
+    }
+
+    const faintZero = '<span style="color:#94a3b8;font-weight:400">0</span>';
+
+    // If first period is nighttime we're past today's daytime
+    const isEvening = periods.length > 0 && periods[0].isDaytime === false;
+    const cardDefs = [];
+    if (isEvening) {
+      cardDefs.push({ day: null, night: periods[0], isToday: true });
+      for (let i = 1; i + 1 < periods.length && cardDefs.length < 5; i += 2)
+        cardDefs.push({ day: periods[i], night: periods[i + 1], isToday: false });
+    } else {
+      for (let i = 0; i + 1 < periods.length && cardDefs.length < 5; i += 2)
+        cardDefs.push({ day: periods[i], night: periods[i + 1], isToday: i === 0 });
+    }
+
+    // Find warmest high and coldest low for highlighting
+    const allHighs = cardDefs.map(c => c.day && c.day.temperature != null ? c.day.temperature : null).filter(t => t !== null);
+    const allLows  = cardDefs.map(c => c.night && c.night.temperature != null ? c.night.temperature : null).filter(t => t !== null);
+    const maxHigh = allHighs.length ? Math.max(...allHighs) : null;
+    const minLow  = allLows.length  ? Math.min(...allLows)  : null;
+
+    // One cold GIF, on the first day that has the lowest low
+    const coldIndex = minLow !== null && minLow < COLD_GIF_UNDER_F
+      ? cardDefs.findIndex(c => c.night && c.night.temperature === minLow) : -1;
+    const coldSrc = 'snow_gifs/' + _coldGifs[Math.floor(Math.random() * _coldGifs.length)];
+    // It shares the cell with the number and shrinks to fit, so it's clear which day it belongs to
+    const coldGif = i => i === coldIndex ? `<img class="cold-gif" src="${coldSrc}" alt=""/>` : '';
+
+    cardDefs.forEach(({ day, night, isToday }, cardIndex) => {
+      const daySnowRaw = day ? extractSnow(day.detailedForecast) : '';
+      const nightSnowRaw = night ? extractSnow(night.detailedForecast) : '';
+      const daySnow = filterSnow(daySnowRaw);
+      const nightSnow = filterSnow(nightSnowRaw);
+
+      // Always accumulate so tonight feeds into next-day totals; hide total for Today
+      const dayRange = parseRange(daySnowRaw);
+      cumMin += dayRange.min; cumMax += dayRange.max;
+      const afterDay = daySnowRaw ? formatCumulative(cumMin, cumMax) : '';
+
+      const nightRange = parseRange(nightSnowRaw);
+      cumMin += nightRange.min; cumMax += nightRange.max;
+      const afterNight = nightSnowRaw ? formatCumulative(cumMin, cumMax) : '';
+
+      const hasDaySnow = daySnow || nightSnow;
+      const totalVal = isToday ? '' : (hasDaySnow ? (afterNight || afterDay) : '');
+      if (totalVal) hasAnyTotal = true;
+
+      const headerName = isToday ? 'Today' : weekdayFor(day);
+      const warm = day && day.temperature != null && day.temperature === maxHigh ? ' warm' : '';
+      const cold = night && night.temperature != null && night.temperature === minLow ? ' cold' : '';
+      const snowCell = (val, snowForGif) =>
+        `${val}<span class="fc-sp">&nbsp;</span><span class="snow-label">Snow</span>${gifSlot(snowForGif)}`;
+
+      const card = document.createElement('div');
+      card.className = 'fc-col';
+      card.innerHTML = `
+        <div class="fc-h">${headerName}</div>
+        <div class="fc-band" data-band="day"></div>
+        <div class="fc-hi weather-temp${tempHidden}${warm}">${day && day.temperature != null ? `${day.temperature}°` : '&nbsp;'}</div>
+        <div class="fc-sd">${isToday && !day ? '&nbsp;' : snowCell(daySnow || faintZero, daySnow)}</div>
+        <div class="fc-band" data-band="night"></div>
+        <div class="fc-lo weather-temp${tempHidden}${cold}${cardIndex === coldIndex ? ' has-cold-gif' : ''}">${coldGif(cardIndex)}${night && night.temperature != null ? `${night.temperature}°` : '&nbsp;'}</div>
+        <div class="fc-sn">${snowCell(nightSnow || faintZero, nightSnow)}</div>
+        ${SHOW_TOTALS ? `<div class="fc-tot">${totalVal ? `<span class="fc-tot-label">${cardIndex + 1}-DAY TOTAL</span><span>${totalVal}${gifSlot(totalVal)}</span><span class="snow-label">Snow</span>` : `<span class="fc-tot-label blank" aria-hidden="true">${cardIndex + 1}-DAY TOTAL</span>`}</div>` : ''}`;
+      grid.appendChild(card);
+    });
+
+    if (SHOW_TOTALS && !hasAnyTotal) grid.querySelectorAll('.fc-tot').forEach(el => el.remove());
+    {
+      let best = null;
+      grid.querySelectorAll('.mb-slot').forEach(el => {
+        const v = parseFloat(el.dataset.max), isTot = !!el.closest('.fc-tot');
+        if (!best || v > best.v || (v === best.v && isTot && !best.isTot)) best = { el, v, isTot };
+      });
+      if (best) best.el.outerHTML = mbGif;
+      grid.querySelectorAll('.mb-slot').forEach(el => el.remove());
+    }
+
+    const spread = w => [...w].map(c => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+    const tempsOn = !tempHidden;
+    grid.insertAdjacentHTML('beforeend', [
+      ['day', 'DAYTIME HIGH', 'DAYTIME'],
+      ['night', 'OVERNIGHT LOW', 'OVERNIGHT'],
+    ].map(([band, withTemp, noTemp]) =>
+      `<div class="fc-band-label weather-temp${tempHidden}" data-band="${band}">${spread(withTemp)}</div>` +
+      `<div class="fc-band-label no-temp-only${tempsOn ? ' hidden' : ''}" data-band="${band}">${spread(noTemp)}</div>`
+    ).join(''));
+    slashZeros(grid);
+    placeForecastBands();
+  } catch(e) {
+    document.getElementById('forecastGrid').textContent = 'Forecast unavailable';
+  }
+}
+
+async function loadSpecialNotes() {
+  try {
+    const data = await fetchWorker();
+    if (!data.specialNotes) return;
+    document.getElementById('specialNotesOverlayText').textContent = data.specialNotes;
+    // The notes have no date of their own; they're part of the conditions report, so use its "Last updated" time.
+    const asOfEl = document.getElementById('specialNotesAsOf');
+    const updated = data.totals && data.totals.updated;
+    if (asOfEl) asOfEl.innerHTML = updated ? asOfHtml(formatUpdated(updated)) : '';
+    document.getElementById('specialNotesSection').dataset.loaded = 'true';
+    applySettings();
+  } catch(e) {}
+}
+
+// Runs from the trail-status page: closed ones are left out, groomed ones read Open/Groomed.
+// Returns false when the worker sent no runs at all (an older worker, or the page changed).
+function renderRuns(runs) {
+  const el = document.getElementById('runsGrid');
+  if (!el) return false;
+  if (!Array.isArray(runs) || !runs.length) { el.innerHTML = ''; return false; }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const basins = [];
+  runs.forEach(r => {
+    const groomed = /groom/i.test(r.status), open = groomed || /open/i.test(r.status);
+    if (!open) return;
+    let b = basins.find(x => x.name === r.basin);
+    if (!b) basins.push(b = { name: r.basin, runs: [] });
+    b.runs.push({ name: r.name, label: groomed ? 'Open/Groomed' : 'Open' });
+  });
+  const now = new Date();
+  let hr = now.getHours(), ampm = hr >= 12 ? 'pm' : 'am';
+  hr = hr % 12 || 12;
+  const asOf = document.getElementById('liftsAsOf');
+  if (asOf) asOf.innerHTML = asOfHtml(dateLabel(now, `@ ${hr}${ampm}`));
+  el.innerHTML = basins.length
+    ? basins.map(b => `<div class="runs-basin">${esc(b.name.toUpperCase())}</div><div class="runs-list">` +
+        b.runs.map(r => `<div class="lift-row"><span class="lift-open-dot"></span><span class="run-name">${esc(r.name)}<span class="run-status">${r.label}</span></span></div>`).join('') +
+        '</div>').join('')
+    : '<span style="font-size:12px;color:#94a3b8;">No runs open</span>';
+  return true;
+}
+
+async function loadLifts() {
+  try {
+    const data = await fetchWorker();
+    const grid = document.getElementById('liftsGrid');
+    const hasRuns = renderRuns(data.runs);
+    if (!data.lifts || !data.lifts.length) {
+      grid.innerHTML = hasRuns ? '' : '<span style="font-size:12px;color:#94a3b8;">No lift data available</span>';
+      return;
+    }
+    // Sort by lift number, reformat name to put number first
+    const sorted = [...data.lifts].sort((a, b) => {
+      const na = parseInt((a.name.match(/#(\d+)/) || [0,0])[1]) || 0;
+      const nb = parseInt((b.name.match(/#(\d+)/) || [0,0])[1]) || 0;
+      return na - nb;
+    });
+    const now = new Date();
+    let lhr = now.getHours(), lampm = lhr >= 12 ? 'pm' : 'am';
+    lhr = lhr % 12 || 12;
+    const liftsAsOfEl = document.getElementById('liftsAsOf');
+    if (liftsAsOfEl) liftsAsOfEl.innerHTML = asOfHtml(dateLabel(now, `@ ${lhr}${lampm}`));
+    grid.innerHTML = sorted.map(l => {
+      const isOpen = /open/i.test(l.status);
+      const m = l.name.match(/^(.*?)\s*#(\d+)\s*$/);
+      const label = m ? `#${m[2]} ${m[1].trim()}` : l.name;
+      const icon = isOpen
+        ? '<span class="lift-open-dot"></span>'
+        : '<span class="lift-no-entry"></span>';
+      return `<div class="lift-row">${icon} ${label}</div>`;
+    }).join('');
+  } catch(e) {
+    document.getElementById('liftsGrid').innerHTML = '<span style="font-size:12px;color:#94a3b8;">No lift data available</span>';
+  }
+}
+
+async function loadCurrentWeather() {
+  try {
+    const data = await fetchWorker();
+    const s = data.summit;
+    if (!s || !s.temp) return;
+
+    document.getElementById('wxCondName').textContent = s.conditions || s.precipitation || '';
+    document.getElementById('wxTempLarge').textContent = `${s.temp}°`;
+
+    const rows = [];
+    if (s.wind) {
+      const windVal = /\d\s*mph$/i.test(s.wind) ? s.wind : s.wind.replace(/\s*mph$/i, '').trim();
+      rows.push(`<div class="wx-ov-item"><div class="wx-ov-lbl">Wind</div><div class="wx-ov-val">${windVal}</div></div>`);
+    }
+    if (s.visibility)    rows.push(`<div class="wx-ov-item"><div class="wx-ov-lbl">Visibility</div><div class="wx-ov-val">${s.visibility}</div></div>`);
+    if (s.precipitation) rows.push(`<div class="wx-ov-item"><div class="wx-ov-lbl">Precip</div><div class="wx-ov-val">${s.precipitation}</div></div>`);
+    document.getElementById('wxWindInfo').innerHTML = rows.join('');
+
+    document.getElementById('currentWeatherOverlay').dataset.loaded = 'true';
+    applySettings();
+  } catch(e) { /* silently fail */ }
+}
+
+let alertsHtml = '';
+
+function renderAlerts() {
+  const showAlerts = document.getElementById('toggleAlerts').checked;
+  const section = document.getElementById('alertsSection');
+  if (showAlerts && alertsHtml) {
+    section.innerHTML = alertsHtml;
+    section.style.display = '';
+  } else {
+    section.style.display = 'none';
+  }
+}
+
+async function loadAlerts() {
+  try {
+    const res = await fetchRetry('https://api.weather.gov/alerts/active?point=48.2858,-117.565');
+    const data = await res.json();
+    const features = (data.features || []).filter(f => f.properties && f.properties.event);
+    if (!features.length) { renderAlerts(); return; }
+
+    function parseSection(desc, name) {
+      const re = new RegExp('\\*\\s*' + name + '\\.{3}([\\s\\S]*?)(?=\\n\\s*\\*|$)', 'i');
+      const m = desc.match(re);
+      return m ? m[1].trim().replace(/\s+/g, ' ') : '';
+    }
+
+    alertsHtml = features.map(f => {
+      const p = f.properties;
+      const event = p.event || '';
+      const desc = p.description || '';
+      const expires = p.expires ? new Date(p.expires) : null;
+
+      let cls = 'advisory';
+      if (/warning/i.test(event)) cls = 'warning';
+      else if (/watch/i.test(event)) cls = 'watch';
+
+      const what    = parseSection(desc, 'WHAT');
+      const impacts = parseSection(desc, 'IMPACTS');
+      const actions = parseSection(desc, 'PRECAUTIONARY/PREPAREDNESS ACTIONS');
+
+      let expiresStr = '';
+      if (expires) {
+        let hr = expires.getHours(), ampm = hr >= 12 ? 'pm' : 'am';
+        hr = hr % 12 || 12;
+        expiresStr = `Expires ${dateLabel(expires, `@ ${hr}${ampm}`)}`;
+      }
+
+      const rows = [
+        what    ? `<div class="alert-detail-row"><span class="detail-lbl">What</span><span class="detail-val">${what}</span></div>` : '',
+        impacts ? `<div class="alert-detail-row"><span class="detail-lbl">Impacts</span><span class="detail-val">${impacts}</span></div>` : '',
+        actions ? `<div class="alert-detail-row"><span class="detail-lbl">Actions</span><span class="detail-val">${actions}</span></div>` : '',
+      ].filter(Boolean).join('');
+
+      return `<div class="alert-card ${cls}">
+        <div class="alert-bar"></div>
+        <div class="alert-body">
+          <div class="alert-header">
+            <span class="alert-title">${event}</span>
+            <span class="alert-expires">${expiresStr}</span>
+          </div>
+          ${rows ? `<div class="alert-details">${rows}</div>` : ''}
+          <div class="alert-footer"><a class="alert-link" href="https://forecast.weather.gov/MapClick.php?lon=-117.56499767303468&lat=48.285800530169524" target="_blank">Full Details ⧉</a></div>
+        </div>
+      </div>`;
+    }).join('');
+
+    renderAlerts();
+  } catch(e) { /* silently fail */ }
+}
+
+const clearReserve = id => () => { const el = document.getElementById(id); if (el) el.classList.remove('reserving'); };
+loadStats().finally(clearReserve('secw-snowfall'));
+loadSpecialNotes().finally(clearReserve('secw-specialNotes'));
+loadLifts().finally(clearReserve('secw-lifts'));
+loadForecast().finally(clearReserve('forecastGrid'));
+loadCurrentWeather();
+loadAlerts();
+
+// Snow-groomer: chroma-key each video frame onto a canvas so the snow drops to
+// transparent and only the groomer's silhouette shows.
+(function() {
+  const video = document.querySelector('.header-groomer-source');
+  const canvas = document.querySelector('.header-groomer-canvas');
+  if (!video || !canvas) return;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  // Snow (and its shadows) are blue-dominant; the red groomer has R > B.
+  // Score = B - R: positive = blueish (snow or snow-shadow), negative = reddish.
+  let FADE_LO = 30, FADE_HI = 60;
+  // Default safe ellipse — used only if no custom mask has been painted in
+  // groomer-tuner.html. Pixels inside this are always fully opaque regardless
+  // of colour, so the groomer itself is never keyed out.
+  let SAFE_W_FRAC = 0.32, SAFE_H_FRAC = 0.46;
+  // Per-browser overrides from groomer-tuner.html (chroma thresholds + ellipse).
+  try {
+    const t = JSON.parse(localStorage.getItem('groomerChroma') || 'null');
+    if (t && typeof t === 'object') {
+      if (typeof t.lo === 'number') FADE_LO = t.lo;
+      if (typeof t.hi === 'number') FADE_HI = t.hi;
+      if (typeof t.sw === 'number') SAFE_W_FRAC = t.sw;
+      if (typeof t.sh === 'number') SAFE_H_FRAC = t.sh;
+    }
+  } catch (e) {}
+  // Custom painted mask — if present, overrides the ellipse pixel-for-pixel.
+  // Loaded from either a localStorage override (groomer-tuner.html's Save) or
+  // the baked-in groomer-mask.png shipped in the repo.
+  let maskAlpha = null;  // Uint8ClampedArray, length = cw*ch (alpha channel only)
+  function installMaskFrom(src) {
+    const mImg = new Image();
+    mImg.crossOrigin = 'anonymous';
+    mImg.onload = () => {
+      const mc = document.createElement('canvas');
+      mc.width = canvas.width; mc.height = canvas.height;
+      const mctx = mc.getContext('2d');
+      mctx.drawImage(mImg, 0, 0, mc.width, mc.height);
+      const d = mctx.getImageData(0, 0, mc.width, mc.height).data;
+      const a = new Uint8ClampedArray(mc.width * mc.height);
+      for (let i = 0, j = 0; j < a.length; i += 4, j++) a[j] = d[i + 3];
+      maskAlpha = a;
+    };
+    mImg.src = src;
+  }
+  const localMask = (() => { try { return localStorage.getItem('groomerMaskImg'); } catch (e) { return null; } })();
+  installMaskFrom(localMask || 'groomer-mask.png');
+  function processFrame() {
+    if (!video.videoWidth) return;
+    const cw = canvas.width, ch = canvas.height;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const scale = Math.max(cw / vw, ch / vh);
+    const dw = vw * scale, dh = vh * scale;
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.drawImage(video, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+    const img = ctx.getImageData(0, 0, cw, ch);
+    const d = img.data;
+    if (maskAlpha && maskAlpha.length === cw * ch) {
+      // Custom painted safe mask: pixel is kept opaque wherever mask is set.
+      const m = maskAlpha;
+      for (let i = 0, j = 0; j < m.length; i += 4, j++) {
+        if (m[j] > 20) continue;
+        const blueness = d[i+2] - d[i];
+        if (blueness >= FADE_HI)      d[i+3] = 0;
+        else if (blueness > FADE_LO)  d[i+3] = Math.round(255 * (FADE_HI - blueness) / (FADE_HI - FADE_LO));
+      }
+    } else {
+      // Fallback: centred ellipse derived from SAFE_W_FRAC / SAFE_H_FRAC.
+      const cx = cw / 2, cy = ch / 2;
+      const sa = cw * SAFE_W_FRAC, sb = ch * SAFE_H_FRAC;
+      for (let y = 0, i = 0; y < ch; y++) {
+        const ny = (y - cy) / sb;
+        const ny2 = ny * ny;
+        for (let x = 0; x < cw; x++, i += 4) {
+          const nx = (x - cx) / sa;
+          if (nx * nx + ny2 <= 1) continue;
+          const blueness = d[i+2] - d[i];
+          if (blueness >= FADE_HI)      d[i+3] = 0;
+          else if (blueness > FADE_LO)  d[i+3] = Math.round(255 * (FADE_HI - blueness) / (FADE_HI - FADE_LO));
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  // Prefer requestVideoFrameCallback when available — fires exactly once per
+  // decoded video frame, so the groomer animates in sync with the clip.
+  if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+    const step = () => { processFrame(); video.requestVideoFrameCallback(step); };
+    video.requestVideoFrameCallback(step);
+  } else {
+    // Fallback: redraw every rAF tick.
+    const step = () => { processFrame(); requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  // Belt-and-suspenders: nudge play() in case iOS held it (muted + playsinline
+  // usually autoplay fine, but a stalled network can delay the first frame).
+  const kick = () => { const p = video.play(); if (p && p.catch) p.catch(() => {}); };
+  video.addEventListener('loadeddata', kick);
+  if (video.readyState >= 2) kick();
+})();
+
+// Snow-groomer drive animation along the N in NORTH.
+(function() {
+  const wrap = document.querySelector('.header-groomer-wrap');
+  if (!wrap) return;
+  const img = wrap.parentElement.querySelector('img');
+  if (!img) return;
+  // Waypoints for the groomer, as fractions of the header image (1520x380).
+  // Set by clicking in groomer-calibrate.html — any number of points, connected
+  // in order, driven forward and then back. Current path traces "49° NORTH".
+  let pts = [
+    { x: 274/1520, y:  95/380 }, { x: 239/1520, y: 196/380 }, { x: 328/1520, y: 198/380 },
+    { x: 349/1520, y:  93/380 }, { x: 318/1520, y: 335/380 }, { x: 465/1520, y: 333/380 },
+    { x: 489/1520, y:  87/380 }, { x: 425/1520, y: 105/380 }, { x: 389/1520, y: 132/380 },
+    { x: 394/1520, y: 176/380 }, { x: 425/1520, y: 195/380 }, { x: 489/1520, y: 195/380 },
+    { x: 568/1520, y: 105/380 }, { x: 604/1520, y:  75/380 }, { x: 605/1520, y:  53/380 },
+    { x: 589/1520, y:  31/380 }, { x: 565/1520, y:  24/380 }, { x: 541/1520, y:  43/380 },
+    { x: 538/1520, y:  68/380 }, { x: 575/1520, y: 100/380 }, { x: 670/1520, y:  97/380 },
+    { x: 658/1520, y: 326/380 }, { x: 670/1520, y: 105/380 }, { x: 769/1520, y: 310/380 },
+    { x: 781/1520, y:  93/380 }, { x: 876/1520, y:  90/380 }, { x: 845/1520, y: 117/380 },
+    { x: 830/1520, y: 153/380 }, { x: 830/1520, y: 210/380 }, { x: 840/1520, y: 254/380 },
+    { x: 855/1520, y: 301/380 }, { x: 876/1520, y: 315/380 }, { x: 920/1520, y: 293/380 },
+    { x: 931/1520, y: 232/380 }, { x: 930/1520, y: 181/380 }, { x: 920/1520, y: 132/380 },
+    { x: 906/1520, y:  98/380 }, { x: 874/1520, y:  82/380 }, { x: 967/1520, y:  85/380 },
+    { x: 974/1520, y: 311/380 }, { x: 972/1520, y:  88/380 }, { x:1004/1520, y:  95/380 },
+    { x:1031/1520, y: 110/380 }, { x:1031/1520, y: 141/380 }, { x:1026/1520, y: 168/380 },
+    { x: 989/1520, y: 176/380 }, { x:1012/1520, y: 198/380 }, { x:1026/1520, y: 235/380 },
+    { x:1053/1520, y: 311/380 }, { x:1134/1520, y: 313/380 }, { x:1116/1520, y:  82/380 },
+    { x:1050/1520, y:  78/380 }, { x:1161/1520, y:  66/380 }, { x:1181/1520, y:  68/380 },
+    { x:1205/1520, y: 308/380 }, { x:1195/1520, y: 186/380 }, { x:1262/1520, y: 174/380 },
+    { x:1239/1520, y:  53/380 }, { x:1274/1520, y: 301/380 }
+  ];
+  try {
+    const newer = JSON.parse(localStorage.getItem('groomerPath') || 'null');
+    if (Array.isArray(newer) && newer.length >= 2 && newer.every(p => typeof p.x === 'number' && typeof p.y === 'number')) {
+      pts = newer;
+    } else {
+      // Older 4-point-only key, kept for backward compat
+      const saved = JSON.parse(localStorage.getItem('groomerN') || 'null');
+      if (Array.isArray(saved) && saved.length === 4 && saved.every(p => typeof p.x === 'number' && typeof p.y === 'number')) {
+        pts = saved;
+      }
+    }
+  } catch (e) {}
+  // Scale the trip time with path length so longer paths don't fly by.
+  // ~250 ms per 1000 header-pixels of travel (the N is ~450 px, giving ~11s each way).
+  let currentAngle = null;  // smoothed heading (deg), null = initialise on first tick
+  const ROT_SMOOTH = 0.10;  // 0..1 per-frame blend toward target heading
+  const LOOKAHEAD_PX = 14;  // target the direction ~N px ahead so turns ease in
+  // Delay + drive-in: groomer hides for the first N seconds after the page
+  // loads, then drives in from off-screen-left to the first waypoint before
+  // the normal back-and-forth loop starts.
+  const APPEAR_DELAY_MS = 10000;
+  const ENTRY_MS = 2800;
+  wrap.style.opacity = '0';
+  wrap.style.transition = 'opacity 0.5s ease';
+  let startedAt = null;   // timestamp of first rAF tick
+  let loopStart  = null;  // timestamp when the normal loop begins
+  function sampleAt(segs, total, dist) {
+    const d = Math.max(0, Math.min(total, dist));
+    let seg = segs[segs.length - 1];
+    for (let i = 0; i < segs.length; i++) {
+      if (d <= segs[i].start + segs[i].len) { seg = segs[i]; break; }
+    }
+    const u = (d - seg.start) / seg.len;
+    return { x: seg.a.x + (seg.b.x - seg.a.x) * u, y: seg.a.y + (seg.b.y - seg.a.y) * u };
+  }
+  function place(nowX, nowY, targetAngle, iw, ih) {
+    if (currentAngle === null) currentAngle = targetAngle;
+    let diff = targetAngle - currentAngle;
+    while (diff > 180)  diff -= 360;
+    while (diff < -180) diff += 360;
+    currentAngle += diff * ROT_SMOOTH;
+    const x = nowX * iw, y = nowY * ih;
+    const wW = wrap.offsetWidth, wH = wrap.offsetHeight;
+    wrap.style.transform = `translate(${x - wW/2}px, ${y - wH/2}px) rotate(${currentAngle}deg)`;
+  }
+  function tick(ts) {
+    const iw = img.clientWidth, ih = img.clientHeight;
+    if (!iw) { requestAnimationFrame(tick); return; }
+    if (startedAt === null) startedAt = ts;
+    const elapsed = ts - startedAt;
+
+    // Phase 1: hold off-screen until the delay is up.
+    if (elapsed < APPEAR_DELAY_MS) { requestAnimationFrame(tick); return; }
+
+    // Phase 2: drive in from the left edge of the header image to pts[0].
+    const entryT = elapsed - APPEAR_DELAY_MS;
+    if (entryT < ENTRY_MS) {
+      if (wrap.style.opacity !== '1') wrap.style.opacity = '1';
+      const wW = wrap.offsetWidth;
+      const startX = -(wW / 2) / iw;  // one half-wrap off the left edge
+      const startY = pts[0].y;        // enter at the first waypoint's height
+      const u = entryT / ENTRY_MS;
+      const nowX = startX + (pts[0].x - startX) * u;
+      const nowY = startY + (pts[0].y - startY) * u;
+      // +90° because the canvas now holds the clip in its native orientation
+      // (groomer facing up); rotating to the path direction means +90 extra.
+      const target = Math.atan2((pts[0].y - startY) * ih, (pts[0].x - startX) * iw) * 180 / Math.PI + 90;
+      place(nowX, nowY, target, iw, ih);
+      requestAnimationFrame(tick);
+      return;
+    }
+
+    // Phase 3: normal back-and-forth loop along the painted path.
+    if (loopStart === null) loopStart = ts;
+    const loopTs = ts - loopStart;
+
+    const segs = [];
+    let total = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const dx = (pts[i+1].x - pts[i].x) * iw;
+      const dy = (pts[i+1].y - pts[i].y) * ih;
+      const len = Math.hypot(dx, dy) || 0.0001;
+      segs.push({ a: pts[i], b: pts[i+1], len, start: total });
+      total += len;
+    }
+    if (total < 1) { requestAnimationFrame(tick); return; }
+    const totalSrcPx = total * (1520 / iw);
+    const oneWayMs = Math.max(7000, 25 * totalSrcPx);
+    const LOOP_MS = oneWayMs * 2;
+    const t = (loopTs % LOOP_MS) / LOOP_MS;
+    const forward = t < 0.5;
+    const u = forward ? t * 2 : (1 - t) * 2;
+    const dist = u * total;
+    const now = sampleAt(segs, total, dist);
+    // Target heading from a short look-ahead instead of the current segment —
+    // this averages direction across a corner, so turns ease in smoothly.
+    const ahead = sampleAt(segs, total, dist + (forward ? LOOKAHEAD_PX : -LOOKAHEAD_PX));
+    const target = Math.atan2((ahead.y - now.y) * ih, (ahead.x - now.x) * iw) * 180 / Math.PI + 90;
+    place(now.x, now.y, target, iw, ih);
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+
+// Settings
+const conditionsEl = document.getElementById('statsOverlay');
+const forecastCaptionEl = document.querySelector('.forecast-caption');
+const forecastGridEl = document.getElementById('forecastGrid');
+
+const groomingBannerEl = document.getElementById('groomingSection');
+
+function applySettings() {
+  const showConditions = document.getElementById('toggleConditions').checked;
+  const showForecast = document.getElementById('toggleForecast').checked;
+  const showWeather = document.getElementById('toggleWeather').checked;
+  const showGrooming = document.getElementById('toggleGrooming').checked;
+  const showCurrentWeather = document.getElementById('toggleCurrentWeather').checked;
+  const showFacebook = document.getElementById('toggleFacebook').checked;
+  const showWebcams = document.getElementById('toggleWebcams').checked;
+  const showSpecialNotes = document.getElementById('toggleSpecialNotes').checked;
+  const showLinkOpeningDays = document.getElementById('toggleLinkOpeningDays').checked;
+  const showLinkSnowReport = document.getElementById('toggleLinkSnowReport').checked;
+  document.getElementById('linkOpeningDays').style.display = showLinkOpeningDays ? 'block' : 'none';
+  document.getElementById('linkSnowReport').style.display = showLinkSnowReport ? 'block' : 'none';
+  localStorage.setItem('showLinkOpeningDays', showLinkOpeningDays);
+  localStorage.setItem('showLinkSnowReport', showLinkSnowReport);
+  const notesEl = document.getElementById('specialNotesSection');
+  notesEl.style.display = (showSpecialNotes && notesEl.dataset.loaded) ? '' : 'none';
+  if (showSpecialNotes && notesEl.dataset.loaded) {
+    const currentNote = document.getElementById('specialNotesOverlayText').textContent.trim();
+    const isDismissed = currentNote && currentNote === localStorage.getItem('dismissedSpecialNote');
+    document.getElementById('specialNotesBody').style.display = isDismissed ? 'none' : '';
+  }
+  conditionsEl.style.display = showConditions ? '' : 'none';
+  forecastCaptionEl.style.display = showForecast ? '' : 'none';
+  forecastGridEl.style.display = showForecast ? '' : 'none';
+  groomingBannerEl.style.display = showGrooming ? '' : 'none';
+  document.getElementById('facebookFeed').style.display = showFacebook ? '' : 'none';
+  document.getElementById('webcamSections').style.display = showWebcams ? '' : 'none';
+  const overlay = document.getElementById('currentWeatherOverlay');
+  overlay.style.display = (showCurrentWeather && overlay.dataset.loaded) ? '' : 'none';
+  renderAlerts();
+  document.querySelectorAll('.weather-temp').forEach(el => {
+    el.classList.toggle('hidden', !showWeather);
+  });
+  document.querySelectorAll('.no-temp-only').forEach(el => {
+    el.classList.toggle('hidden', showWeather);
+  });
+  placeForecastBands();
+  localStorage.setItem('showConditions', showConditions);
+  localStorage.setItem('showForecast', showForecast);
+  localStorage.setItem('showWeather', showWeather);
+  localStorage.setItem('showGrooming', showGrooming);
+  localStorage.setItem('showCurrentWeather', showCurrentWeather);
+  localStorage.setItem('showFacebook', showFacebook);
+  localStorage.setItem('showWebcams', showWebcams);
+  localStorage.setItem('showSpecialNotes', showSpecialNotes);
+  localStorage.setItem('showAlerts', document.getElementById('toggleAlerts').checked);
+}
+
+// Load saved prefs
+const savedConditions = localStorage.getItem('showConditions');
+const savedForecast = localStorage.getItem('showForecast');
+const savedWeather = localStorage.getItem('showWeather');
+const savedGrooming = localStorage.getItem('showGrooming');
+const savedCurrentWeather = localStorage.getItem('showCurrentWeather');
+const savedAlerts = localStorage.getItem('showAlerts');
+const savedFacebook = localStorage.getItem('showFacebook');
+const savedWebcams = localStorage.getItem('showWebcams');
+if (savedConditions !== null) document.getElementById('toggleConditions').checked = savedConditions === 'true';
+if (savedForecast !== null) document.getElementById('toggleForecast').checked = savedForecast === 'true';
+if (savedWeather !== null) document.getElementById('toggleWeather').checked = savedWeather !== 'false';
+if (savedGrooming !== null) document.getElementById('toggleGrooming').checked = savedGrooming === 'true';
+if (savedCurrentWeather !== null) document.getElementById('toggleCurrentWeather').checked = savedCurrentWeather === 'true';
+if (savedAlerts !== null) document.getElementById('toggleAlerts').checked = savedAlerts !== 'false';
+if (savedFacebook !== null) document.getElementById('toggleFacebook').checked = savedFacebook !== 'false';
+if (savedWebcams !== null) document.getElementById('toggleWebcams').checked = savedWebcams !== 'false';
+const savedSpecialNotes = localStorage.getItem('showSpecialNotes');
+if (savedSpecialNotes !== null) document.getElementById('toggleSpecialNotes').checked = savedSpecialNotes !== 'false';
+const savedLinkOpeningDays = localStorage.getItem('showLinkOpeningDays');
+if (savedLinkOpeningDays !== null) document.getElementById('toggleLinkOpeningDays').checked = savedLinkOpeningDays !== 'false';
+const savedLinkSnowReport = localStorage.getItem('showLinkSnowReport');
+if (savedLinkSnowReport !== null) document.getElementById('toggleLinkSnowReport').checked = savedLinkSnowReport !== 'false';
+// Each timelapse type keeps its own speed. Allowed seconds-per-image: 0.25…3.
+const TL_SPEEDS = [0.25, 0.5, 1, 1.5, 2, 2.5, 3];
+const DURATION_KEYS = { timelapseDuration: 'timelapseDuration', recentDuration: 'recentTimelapseDuration' };
+function snapTlSpeed(v) {
+  const n = parseFloat(v);
+  if (!isFinite(n)) return 0.5;
+  let best = TL_SPEEDS[0], bestDist = Math.abs(n - best);
+  for (const s of TL_SPEEDS) { const d = Math.abs(n - s); if (d < bestDist) { bestDist = d; best = s; } }
+  return best;
+}
+function setStepperValue(stepper, val) {
+  const input = stepper.querySelector('input');
+  const disp = stepper.querySelector('.tl-step-val');
+  const v = snapTlSpeed(val);
+  input.value = v;
+  disp.textContent = v + 's';
+  const i = TL_SPEEDS.indexOf(v);
+  stepper.querySelector('.tl-step-down').disabled = i <= 0;
+  stepper.querySelector('.tl-step-up').disabled = i >= TL_SPEEDS.length - 1;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+document.querySelectorAll('.tl-stepper').forEach(stepper => {
+  const input = stepper.querySelector('input');
+  const saved = localStorage.getItem(DURATION_KEYS[input.id]);
+  setStepperValue(stepper, saved !== null ? saved : input.value);
+  stepper.querySelector('.tl-step-down').addEventListener('click', () => {
+    const i = TL_SPEEDS.indexOf(snapTlSpeed(input.value));
+    if (i > 0) setStepperValue(stepper, TL_SPEEDS[i - 1]);
+  });
+  stepper.querySelector('.tl-step-up').addEventListener('click', () => {
+    const i = TL_SPEEDS.indexOf(snapTlSpeed(input.value));
+    if (i < TL_SPEEDS.length - 1) setStepperValue(stepper, TL_SPEEDS[i + 1]);
+  });
+});
+applySettings();
+
+document.getElementById('toggleConditions').addEventListener('change', applySettings);
+document.getElementById('toggleForecast').addEventListener('change', applySettings);
+document.getElementById('toggleWeather').addEventListener('change', applySettings);
+document.getElementById('toggleGrooming').addEventListener('change', applySettings);
+document.getElementById('toggleCurrentWeather').addEventListener('change', applySettings);
+document.getElementById('toggleAlerts').addEventListener('change', applySettings);
+document.getElementById('toggleFacebook').addEventListener('change', applySettings);
+document.getElementById('toggleWebcams').addEventListener('change', applySettings);
+document.getElementById('toggleSpecialNotes').addEventListener('change', applySettings);
+document.getElementById('toggleLinkOpeningDays').addEventListener('change', applySettings);
+document.getElementById('toggleLinkSnowReport').addEventListener('change', applySettings);
+for (const [id, key] of Object.entries(DURATION_KEYS)) {
+  document.getElementById(id).addEventListener('change', (e) => {
+    localStorage.setItem(key, parseFloat(e.target.value));
+  });
+}
+
+// Timelapse date range settings
+let _availableDates = [];
+
+function formatDateLabel(dateStr) {
+  // dateStr = "YYYY-MM-DD", display as "Mon, Apr 7"
+  const d = new Date(dateStr + 'T12:00:00Z');
+  return d.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+// Per-cam frame history, used to gate the Summit timelapse button / modes while
+// Summit capture is still building up history. Lodge has months of frames so
+// every cap check just passes for Lodge; Summit grows into each capability as
+// it accumulates 24 h, 48 h, then 5 days of frames.
+let _camAvail = {};           // { cam: { days: Set<date>, oldestMs: number } }
+let _camAvailLoaded = false;
+
+function camCapabilities(cam) {
+  // Before the async scan lands, fall back to "all available" so we don't
+  // accidentally hide Lodge options (which are what existing visitors see).
+  if (!_camAvailLoaded) return { has24h: true, has48h: true, has5d: true };
+  const avail = _camAvail[cam];
+  if (!avail) return { has24h: false, has48h: false, has5d: false };
+  const ageH = (Date.now() - avail.oldestMs) / 3600000;
+  return { has24h: ageH >= 24, has48h: ageH >= 48, has5d: avail.days.size >= 5 };
+}
+
+function applyCamButtons() {
+  const summitBtn = document.getElementById('summitTimelapseButton');
+  if (summitBtn) summitBtn.style.display = camCapabilities('summit').has24h ? '' : 'none';
+  const sunriseBtn = document.getElementById('sunriseTimelapseButton');
+  if (sunriseBtn) sunriseBtn.style.display = camCapabilities('sunrise').has24h ? '' : 'none';
+}
+
+async function updateCamAvailability() {
+  try {
+    const dRes = await fetch('frames/index.json?t=' + Date.now());
+    if (!dRes.ok) return;
+    const dates = await dRes.json();
+    const results = await Promise.all(dates.map(async date => {
+      try {
+        const r = await fetch(`frames/${date}/manifest.json?t=${Date.now()}`);
+        return r.ok ? { date, manifest: await r.json() } : null;
+      } catch { return null; }
+    }));
+    const perCam = {};
+    for (const entry of results) {
+      if (!entry) continue;
+      for (const [cam, times] of Object.entries(entry.manifest)) {
+        if (cam === 'date' || !Array.isArray(times) || !times.length) continue;
+        if (!perCam[cam]) perCam[cam] = { days: new Set(), oldestMs: Infinity };
+        perCam[cam].days.add(entry.date);
+        for (const t of times) {
+          const [hh, mm] = t.split('-');
+          const ms = new Date(`${entry.date}T${hh}:${mm}:00Z`).getTime();
+          if (ms < perCam[cam].oldestMs) perCam[cam].oldestMs = ms;
+        }
+      }
+    }
+    _camAvail = perCam;
+    _camAvailLoaded = true;
+    applyCamButtons();
+  } catch {}
+}
+
+async function loadAvailableDates() {
+  try {
+    const res = await fetchRetry('frames/index.json?t=' + Date.now());
+    if (!res.ok) return;
+    _availableDates = await res.json();
+    if (!_availableDates.length) return;
+
+    const startSel = document.getElementById('timelapseStartDate');
+    const endSel = document.getElementById('timelapseEndDate');
+    startSel.innerHTML = '';
+    endSel.innerHTML = '';
+
+    _availableDates.forEach(d => {
+      startSel.appendChild(new Option(formatDateLabel(d), d));
+      endSel.appendChild(new Option(formatDateLabel(d), d));
+    });
+
+    // Default start = earliest, end = most recent (always today, or yesterday if today's
+    // capture hasn't landed yet — never a saved older value).
+    const savedStart = localStorage.getItem('timelapseStartDate');
+    startSel.value = (savedStart && _availableDates.includes(savedStart)) ? savedStart : _availableDates[0];
+    endSel.value = _availableDates[_availableDates.length - 1];
+
+    syncDateDropdowns();
+  } catch(e) {}
+}
+
+function syncDateDropdowns() {
+  // Ensure end date options only include dates >= start date
+  const startSel = document.getElementById('timelapseStartDate');
+  const endSel = document.getElementById('timelapseEndDate');
+  const startVal = startSel.value;
+  const endVal = endSel.value;
+  endSel.innerHTML = '';
+  const validEnd = _availableDates.filter(d => d >= startVal);
+  validEnd.forEach(d => endSel.appendChild(new Option(formatDateLabel(d), d)));
+  endSel.value = (endVal >= startVal && validEnd.includes(endVal)) ? endVal : validEnd[validEnd.length - 1];
+}
+
+document.getElementById('timelapseStartDate').addEventListener('change', (e) => {
+  localStorage.setItem('timelapseStartDate', e.target.value);
+  syncDateDropdowns();
+  localStorage.setItem('timelapseEndDate', document.getElementById('timelapseEndDate').value);
+});
+
+document.getElementById('timelapseEndDate').addEventListener('change', (e) => {
+  localStorage.setItem('timelapseEndDate', e.target.value);
+});
+
+
+// Always load available dates on page load
+loadAvailableDates();
+updateCamAvailability();
+
+// Chair 5 "From: …" overlay — shown while the ski49n URL keeps serving a
+// stale frozen image (Oct 2026 frame). Workflow probes Last-Modified every
+// 30 min; once that header is within the last 24h, the overlay hides itself.
+async function updateSunriseOverlay() {
+  try {
+    const overlay = document.getElementById('sunriseFromOverlay');
+    if (!overlay) return;
+    const res = await fetch('frames/webcam-status.json?t=' + Date.now());
+    if (!res.ok) return;
+    const s = await res.json();
+    const lm = s.sunrise && s.sunrise.lastModified;
+    if (!lm) return;
+    const lmMs = Date.parse(lm);
+    if (isNaN(lmMs)) return;
+    if ((Date.now() - lmMs) / 3600000 > 24) {
+      const label = new Date(lmMs).toLocaleDateString('en-US', {
+        timeZone: 'America/Los_Angeles',
+        month: 'short', day: 'numeric', year: 'numeric'
+      });
+      overlay.textContent = 'From: ' + label;
+      overlay.style.display = '';
+    } else {
+      overlay.style.display = 'none';
+    }
+  } catch {}
+}
+updateSunriseOverlay();
+
+// Lodge timelapse animation logic
+let _lodgeAnimationFrames = [];
+let _lodgeAnimationIndex = 0;
+let _lodgeAnimationInterval = null;
+let _activeCam = 'lodge';
+const CAM_LABELS = { lodge: 'Lodge', summit: 'Summit', sunrise: 'Chair 5' };
+let _lodgeFrameMs = 250;
+
+function pauseLodgeAnimation() {
+  if (_lodgeAnimationInterval) { clearInterval(_lodgeAnimationInterval); _lodgeAnimationInterval = null; }
+  _lodgePaused = true;
+  updateLodgePauseIcon();
+}
+
+function updateLodgePauseIcon() {
+  const el = document.getElementById('lodgeCtrlPauseIcon');
+  if (!el) return;
+  el.innerHTML = _lodgePaused
+    ? '<svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><path d="M8 5v14l11-7z"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>';
+}
+
+let _lodgeCtrlTimer = null;
+function showLodgeControls(ms) {
+  const container = document.getElementById('lodgeAnimationContainer');
+  container.classList.add('show-ctrls');
+  updateLodgePauseIcon();
+  clearTimeout(_lodgeCtrlTimer);
+  _lodgeCtrlTimer = setTimeout(() => {
+    container.classList.remove('show-ctrls');
+  }, ms);
+}
+
+function lodgeShowTimelapse(frames) {
+  _lodgeAnimationFrames = frames;
+  _lodgeAnimationIndex = 0;
+  document.getElementById('lodgeLiveLink').style.display = 'none';
+  document.getElementById('lodgeLiveLink').closest('.section').classList.add('timelapse-on');
+  const container = document.getElementById('lodgeAnimationContainer');
+  container.classList.add('fullscreen');
+  container.style.display = 'block';
+  document.getElementById('lodgeFrameTotal').textContent = frames.length;
+  document.getElementById('lodgeTimelapseButton').style.display = 'none';
+  const back = document.getElementById('lodgeBackButton');
+  back.textContent = '← Back';
+  back.classList.add('fullscreen');
+  back.style.display = '';
+  document.getElementById('lodgeDailyToast').style.display = 'none';
+  document.body.style.overflow = 'hidden';
+  // Request true fullscreen so screen.orientation.lock works — keeps the phone from
+  // flipping the viewport when the user rotates it while watching.
+  const fs = container.requestFullscreen && container.requestFullscreen();
+  if (fs && fs.then) {
+    fs.then(() => {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('portrait').catch(() => {});
+      }
+    }).catch(() => {});
+  }
+  playLodgeAnimation();
+  // Show the back / pause / forward hint icons for the first ~2 frames, then fade.
+  showLodgeControls(Math.max(1000, _lodgeFrameMs * 2 + 200));
+}
+
+function lodgeBackToLive() {
+  if (_lodgeAnimationInterval) { clearInterval(_lodgeAnimationInterval); _lodgeAnimationInterval = null; }
+  _lodgePaused = false;
+  if (screen.orientation && screen.orientation.unlock) {
+    try { screen.orientation.unlock(); } catch (e) {}
+  }
+  if (document.fullscreenElement && document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
+  const container = document.getElementById('lodgeAnimationContainer');
+  container.classList.remove('fullscreen');
+  container.style.display = 'none';
+  document.getElementById('lodgeLiveLink').style.display = '';
+  document.getElementById('lodgeLiveLink').closest('.section').classList.remove('timelapse-on');
+  document.getElementById('lodgeTimelapseButton').style.display = '';
+  const back = document.getElementById('lodgeBackButton');
+  back.classList.remove('fullscreen');
+  back.style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+// If the user exits native fullscreen some other way (Esc, back gesture), unwind our state too.
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && document.getElementById('lodgeAnimationContainer').classList.contains('fullscreen')) {
+    lodgeBackToLive();
+  }
+});
+
+const MODE_HOURS = { recent24: 24, recent48: 48 };
+
+// Pacific daytime window ≈ 7:00 AM–4:30 PM = 15:00–00:30 UTC (spans midnight UTC).
+// These bounds are tuned for current (late Dec) sunrise/sunset; revisit mid-Jan.
+// A frame is "dark" when its UTC time sits outside that window.
+function isDarkTime(time) {
+  const [hh, mm] = time.split('-').map(Number);
+  const mins = hh * 60 + mm;
+  return !(mins >= 15 * 60 || mins < 30);
+}
+
+// Skip dark-hour frames but keep a couple (first + last of each night run)
+// so playback still shows time passing overnight.
+function filterSkipDark(frames) {
+  const out = [];
+  let nightRun = [];
+  const flush = () => {
+    if (!nightRun.length) return;
+    if (nightRun.length <= 2) out.push(...nightRun);
+    else out.push(nightRun[0], nightRun[nightRun.length - 1]);
+    nightRun = [];
+  };
+  for (const f of frames) {
+    if (isDarkTime(f.time)) nightRun.push(f);
+    else { flush(); out.push(f); }
+  }
+  flush();
+  return out;
+}
+
+async function loadTimelapseFrames(mode) {
+  const cacheBust = '?t=' + Date.now();
+  const idxRes = await fetchRetry('frames/index.json' + cacheBust);
+  if (!idxRes.ok) throw new Error('Frame index not found');
+  const dates = await idxRes.json();
+
+  let datesToLoad = [];
+  const hours = MODE_HOURS[mode];
+  const cutoff = hours ? Date.now() - hours * 60 * 60 * 1000 : 0;
+
+  if (hours) {
+    datesToLoad = dates.filter(d => new Date(d + 'T23:59:00Z').getTime() >= cutoff);
+  } else {
+    const startDate = document.getElementById('timelapseStartDate').value;
+    const endDate = document.getElementById('timelapseEndDate').value;
+    datesToLoad = dates.filter(d => d >= startDate && d <= endDate);
+  }
+
+  const manifests = await Promise.all(datesToLoad.map(async date => {
+    try {
+      const res = await fetch(`frames/${date}/manifest.json` + cacheBust);
+      return res.ok ? { date, manifest: await res.json() } : null;
+    } catch { return null; }
+  }));
+
+  const allFrames = [];
+  for (const entry of manifests) {
+    if (!entry) continue;
+    const { date, manifest } = entry;
+    const camTimes = manifest[_activeCam] || [];
+
+    if (hours) {
+      for (const time of camTimes) {
+        const [hh, mm] = time.split('-');
+        if (new Date(`${date}T${hh}:${mm}:00Z`).getTime() >= cutoff) {
+          allFrames.push({ date, time });
+        }
+      }
+    } else {
+      const noonUTC = 20 * 60; // noon Pacific ≈ 20:00 UTC
+      let best = null, bestDiff = Infinity;
+      for (const time of camTimes) {
+        const [hh, mm] = time.split('-');
+        const diff = Math.abs(parseInt(hh) * 60 + parseInt(mm) - noonUTC);
+        if (diff < bestDiff) { bestDiff = diff; best = time; }
+      }
+      if (best) allFrames.push({ date, time: best });
+    }
+  }
+  // Skip-dark filter only applies to the recent-hours modes (daily mode is
+  // already noon-of-each-day).
+  if (hours && document.getElementById('tlSkipDark')?.checked) {
+    return filterSkipDark(allFrames);
+  }
+  return allFrames;
+}
+
+let _tlMode = (() => {
+  const m = localStorage.getItem('timelapseMode');
+  if (m === 'daily' || m === 'recent24' || m === 'recent48') return m;
+  if (m === 'recent') return 'recent48';
+  return 'recent48';
+})();
+let _recentCounts = { recent24: null, recent48: null };
+
+function tlDurationInput() {
+  return document.getElementById(_tlMode === 'daily' ? 'timelapseDuration' : 'recentDuration');
+}
+
+function setTimelapseMode(mode) {
+  _tlMode = mode;
+  localStorage.setItem('timelapseMode', mode);
+  document.querySelectorAll('.tl-mode').forEach(b => { b.checked = b.dataset.mode === mode; });
+  const isRecent = mode in MODE_HOURS;
+  document.getElementById('tlRecentOptions').style.display = isRecent ? 'grid' : 'none';
+  document.getElementById('tlDailyOptions').style.display = mode === 'daily' ? 'grid' : 'none';
+  document.getElementById('tlSkipDarkRow').style.display = isRecent ? 'flex' : 'none';
+  if (mode === 'daily' && _availableDates.length) {
+    // Always jump the end date to today (= most recent captured date).
+    document.getElementById('timelapseEndDate').value = _availableDates[_availableDates.length - 1];
+    syncDateDropdowns();
+  }
+  updateTimelapseText();
+  updateTimelapseEstimate();
+  if (isRecent && _recentCounts[mode] === null) {
+    loadTimelapseFrames(mode)
+      .then(frames => { _recentCounts[mode] = frames.length; updateTimelapseEstimate(); })
+      .catch(() => { _recentCounts[mode] = 0; updateTimelapseEstimate(); });
+  }
+}
+
+function updateTimelapseText() {
+  let text;
+  if (_tlMode in MODE_HOURS) {
+    const skip = document.getElementById('tlSkipDark')?.checked;
+    text = skip
+      ? `Daylight webcam images from the last ${MODE_HOURS[_tlMode]}hrs,\nwith a couple of dark frames between.`
+      : `Every webcam image from the last ${MODE_HOURS[_tlMode]}hrs,\nday and night.`;
+  } else {
+    text = 'One image per day across the selected dates.';
+  }
+  document.getElementById('lodgeDailyToastText').textContent = text;
+}
+
+function formatPlayLength(sec) {
+  if (sec < 60) return `${Math.max(1, Math.round(sec))} seconds`;
+  const m = Math.floor(sec / 60), s = Math.round(sec % 60);
+  return s ? `${m} min ${s} sec` : `${m} min`;
+}
+
+function updateTimelapseEstimate() {
+  const el = document.getElementById('lodgeDailyEstimate');
+  const secs = parseFloat(tlDurationInput().value);
+  let count;
+  if (_tlMode in MODE_HOURS) {
+    const c = _recentCounts[_tlMode];
+    if (c === null) { el.textContent = 'Counting images…'; return; }
+    count = c;
+  } else {
+    const start = document.getElementById('timelapseStartDate').value;
+    const end = document.getElementById('timelapseEndDate').value;
+    count = _availableDates.filter(d => d >= start && d <= end).length;
+  }
+  el.textContent = count && secs > 0 ? `${count.toLocaleString()} images · about ${formatPlayLength(count * secs)}` : '';
+}
+
+document.querySelectorAll('.tl-mode').forEach(b => b.addEventListener('change', () => { if (b.checked) setTimelapseMode(b.dataset.mode); }));
+['timelapseStartDate', 'timelapseEndDate'].forEach(id =>
+  document.getElementById(id).addEventListener('change', updateTimelapseEstimate));
+['timelapseDuration', 'recentDuration'].forEach(id =>
+  document.getElementById(id).addEventListener('input', updateTimelapseEstimate));
+document.getElementById('tlSkipDark').addEventListener('change', () => {
+  _recentCounts = { recent24: null, recent48: null };
+  updateTimelapseText();
+  updateTimelapseEstimate();
+  if (_tlMode in MODE_HOURS) {
+    loadTimelapseFrames(_tlMode)
+      .then(frames => { _recentCounts[_tlMode] = frames.length; updateTimelapseEstimate(); })
+      .catch(() => { _recentCounts[_tlMode] = 0; updateTimelapseEstimate(); });
+  }
+});
+
+let _resumeAfterSettings = false;
+
+function openTimelapsePopup(e, cam) {
+  e.stopPropagation(); e.preventDefault();
+  if (cam) _activeCam = cam;
+  if (_lodgeAnimationInterval) {
+    pauseLodgeAnimation();
+    _resumeAfterSettings = true;
+  }
+  _recentCounts = { recent24: null, recent48: null };
+  document.getElementById('tlPopupTitle').innerHTML =
+    'View a ' + (CAM_LABELS[_activeCam] || _activeCam) + ' timelapse of…';
+  // Hide modes this cam doesn't have enough history for yet. For Lodge, all
+  // three always pass. For Summit, modes unlock as capture accumulates.
+  const cap = camCapabilities(_activeCam);
+  const modeAvail = { recent24: cap.has24h, recent48: cap.has48h, daily: cap.has5d };
+  const availableModes = [];
+  for (const [mode, available] of Object.entries(modeAvail)) {
+    const label = document.querySelector(`.tl-mode[data-mode="${mode}"]`)?.closest('label');
+    if (label) label.style.display = available ? '' : 'none';
+    if (available) availableModes.push(mode);
+  }
+  if (!availableModes.length) return;
+  const chosenMode = availableModes.includes(_tlMode) ? _tlMode : availableModes[0];
+  setTimelapseMode(chosenMode);
+  document.getElementById('lodgeDailyToast').style.display = 'flex';
+}
+document.getElementById('lodgeTimelapseButton').addEventListener('click', (e) => openTimelapsePopup(e, 'lodge'));
+const _summitTlBtn = document.getElementById('summitTimelapseButton');
+if (_summitTlBtn) _summitTlBtn.addEventListener('click', (e) => openTimelapsePopup(e, 'summit'));
+const _sunriseTlBtn = document.getElementById('sunriseTimelapseButton');
+if (_sunriseTlBtn) _sunriseTlBtn.addEventListener('click', (e) => openTimelapsePopup(e, 'sunrise'));
+
+function closeDailyToast() {
+  const toast = document.getElementById('lodgeDailyToast');
+  if (toast.style.display === 'none') return;
+  toast.style.display = 'none';
+  if (_resumeAfterSettings) { _resumeAfterSettings = false; playLodgeAnimation(); }
+}
+document.getElementById('lodgeDailyCloseButton').addEventListener('click', closeDailyToast);
+document.getElementById('lodgeDailyToast').addEventListener('click', (e) => {
+  if (e.target.id === 'lodgeDailyToast') closeDailyToast();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeDailyToast();
+    closeForecastDetail();
+    closePoseToast();
+  }
+});
+
+const POSE_CAM_LABELS = { lodge: 'Lodge', summit: 'Summit', sunrise: 'Chair 5' };
+let _poseSelectedCam = 'lodge';
+let _poseTimer = null;
+let _poseRefreshTimers = [];
+let _poseCurrentTargetMs = 0;
+let _poseFramesByCam = { lodge: [], summit: [], sunrise: [] }; // newest first
+let _poseIndex = 0;
+
+function nextTenMinMarkMs(fromMs) {
+  const period = 10 * 60 * 1000;
+  return Math.floor(fromMs / period) * period + period;
+}
+function formatPacificTime(ms) {
+  return new Date(ms).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', hour12: true });
+}
+function utcDay(d) {
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`;
+}
+async function loadPoseFrames(cam) {
+  const now = new Date();
+  const dates = [];
+  for (let i = 0; i < 7; i++) {
+    dates.push(utcDay(new Date(now.getTime() - i * 86400000)));
+  }
+  const frames = [];
+  for (const date of dates) {
+    try {
+      const r = await fetch(`frames/${date}/manifest.json?_=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) continue;
+      const manifest = await r.json();
+      const times = manifest[cam] || [];
+      for (const t of times) {
+        frames.push({ date, time: t, url: `frames/${date}/${cam}/${t}.jpg` });
+      }
+    } catch (e) { /* ignore */ }
+  }
+  frames.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const prevLatestKey = (_poseFramesByCam[cam] || [])[0];
+  _poseFramesByCam[cam] = frames;
+  if (cam === _poseSelectedCam) {
+    // If we were on latest, stay on (the new) latest; otherwise preserve the frame they were looking at
+    if (_poseIndex === 0) {
+      renderPoseFrame();
+    } else {
+      // Try to keep the same frame in view after the list grew
+      const current = prevLatestKey && (_poseFramesByCam[cam] || [])[_poseIndex];
+      // Simplest: just re-render at the current index clamped
+      renderPoseFrame();
+    }
+  }
+}
+function frameLabel(f, index) {
+  if (!f) return '';
+  if (index === 0) return 'Latest';
+  const [hh, mm] = f.time.split('-');
+  const mmRounded = String(Math.floor(parseInt(mm, 10) / 10) * 10).padStart(2, '0');
+  const d = new Date(`${f.date}T${hh}:${mmRounded}:00Z`);
+  const wk = d.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' });
+  const t = d.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', hour12: true });
+  return `${wk} ${t}`;
+}
+function renderPoseFrame() {
+  const frames = _poseFramesByCam[_poseSelectedCam] || [];
+  const img = document.getElementById('poseBgImg');
+  const caption = document.getElementById('poseFrameCaption');
+  const prev = document.getElementById('poseArrowPrev');
+  const next = document.getElementById('poseArrowNext');
+  const ret = document.getElementById('poseReturnLatest');
+  const dl = document.getElementById('poseResultDownload');
+  if (!frames.length) {
+    img.removeAttribute('src');
+    caption.textContent = 'Loading…';
+    prev.style.opacity = '0.4'; prev.disabled = true;
+    next.style.opacity = '0.4'; next.disabled = true;
+    ret.style.display = 'none';
+    if (dl) dl.removeAttribute('href');
+    return;
+  }
+  _poseIndex = Math.max(0, Math.min(_poseIndex, frames.length - 1));
+  const f = frames[_poseIndex];
+  img.src = f.url;
+  caption.textContent = frameLabel(f, _poseIndex);
+  const atOldest = _poseIndex >= frames.length - 1;
+  const atNewest = _poseIndex <= 0;
+  prev.disabled = atOldest;
+  next.disabled = atNewest;
+  prev.style.opacity = atOldest ? '0.4' : '1';
+  next.style.opacity = atNewest ? '0.4' : '1';
+  ret.style.display = atNewest ? 'none' : 'block';
+  if (dl) dl.href = f.url;
+}
+function flashPoseStage() {
+  const flash = document.getElementById('poseFlash');
+  const img = document.getElementById('poseBgImg');
+  if (!flash) return;
+  flash.style.transition = 'opacity 0.1s ease';
+  img.style.transition = 'opacity 0.1s ease';
+  flash.style.opacity = '1';
+  img.style.opacity = '0';
+  setTimeout(() => {
+    flash.style.transition = 'opacity 0.5s ease';
+    img.style.transition = 'opacity 0.5s ease';
+    flash.style.opacity = '0';
+    img.style.opacity = '1';
+  }, 180);
+}
+function updatePoseCamButtons() {
+  document.querySelectorAll('.pose-cam-btn').forEach(btn => {
+    const selected = btn.dataset.cam === _poseSelectedCam;
+    btn.style.background = selected ? '#0f172a' : '#fff';
+    btn.style.color = selected ? '#fff' : '#1f2937';
+    btn.style.borderColor = selected ? '#0f172a' : '#cbd5e1';
+  });
+}
+function clearPoseRefreshTimers() {
+  _poseRefreshTimers.forEach(t => clearTimeout(t));
+  _poseRefreshTimers = [];
+}
+function scheduleFrameRefresh(targetMs) {
+  clearPoseRefreshTimers();
+  // Flash the image at the moment the countdown hits 0 (if user is on latest)
+  const flashT = setTimeout(() => {
+    if (document.getElementById('poseToast').style.display !== 'flex') return;
+    if (_poseIndex === 0) flashPoseStage();
+  }, Math.max(0, targetMs - Date.now()));
+  _poseRefreshTimers.push(flashT);
+  // Frames get committed ~60-120s after the mark; try at +90s, +150s, +210s
+  [90000, 150000, 210000].forEach(delay => {
+    const t = setTimeout(() => {
+      if (document.getElementById('poseToast').style.display !== 'flex') return;
+      const atLatest = _poseIndex === 0;
+      loadPoseFrames(_poseSelectedCam).then(() => {
+        if (atLatest) { _poseIndex = 0; renderPoseFrame(); }
+      });
+    }, Math.max(0, (targetMs + delay) - Date.now()));
+    _poseRefreshTimers.push(t);
+  });
+}
+function poseTick() {
+  const now = Date.now();
+  const target = nextTenMinMarkMs(now);
+  const countdownEl = document.getElementById('poseCountdown');
+  const subEl = document.getElementById('poseCountdownSub');
+  const diff = target - now;
+  if (diff > 0) {
+    const mins = Math.floor(diff / 60000);
+    const secs = Math.floor((diff % 60000) / 1000);
+    countdownEl.textContent = mins + ':' + String(secs).padStart(2, '0');
+    subEl.textContent = 'at ' + formatPacificTime(target);
+    if (target !== _poseCurrentTargetMs) {
+      _poseCurrentTargetMs = target;
+      scheduleFrameRefresh(target);
+    }
+  }
+}
+function openPoseToast() {
+  document.getElementById('poseToast').style.display = 'flex';
+  _poseCurrentTargetMs = 0;
+  poseTick();
+  if (_poseTimer) clearInterval(_poseTimer);
+  _poseTimer = setInterval(poseTick, 500);
+  // Load (or reload) the selected cam's frames
+  loadPoseFrames(_poseSelectedCam);
+}
+function closePoseToast() {
+  document.getElementById('poseToast').style.display = 'none';
+  if (_poseTimer) { clearInterval(_poseTimer); _poseTimer = null; }
+  clearPoseRefreshTimers();
+  _poseCurrentTargetMs = 0;
+}
+document.getElementById('posePhotoLink').addEventListener('click', (e) => { e.preventDefault(); openPoseToast(); });
+document.getElementById('poseToastClose').addEventListener('click', closePoseToast);
+document.getElementById('poseToast').addEventListener('click', (e) => { if (e.target.id === 'poseToast') closePoseToast(); });
+document.querySelectorAll('.pose-cam-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    _poseSelectedCam = btn.dataset.cam;
+    updatePoseCamButtons();
+    _poseIndex = 0;
+    if ((_poseFramesByCam[_poseSelectedCam] || []).length) {
+      renderPoseFrame();
+    } else {
+      // Clear and load
+      const img = document.getElementById('poseBgImg');
+      img.removeAttribute('src');
+      document.getElementById('poseFrameCaption').textContent = 'Loading…';
+      loadPoseFrames(_poseSelectedCam);
+    }
+  });
+});
+document.getElementById('poseArrowPrev').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const frames = _poseFramesByCam[_poseSelectedCam] || [];
+  if (_poseIndex < frames.length - 1) { _poseIndex += 1; renderPoseFrame(); }
+});
+document.getElementById('poseArrowNext').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (_poseIndex > 0) { _poseIndex -= 1; renderPoseFrame(); }
+});
+document.getElementById('poseReturnLatest').addEventListener('click', (e) => {
+  e.stopPropagation();
+  _poseIndex = 0;
+  renderPoseFrame();
+});
+updatePoseCamButtons();
+
+document.getElementById('noaaForecastLink').addEventListener('click', (e) => {
+  e.preventDefault();
+  openForecastDetail();
+});
+document.getElementById('forecastDetailClose').addEventListener('click', closeForecastDetail);
+document.getElementById('forecastDetailToast').addEventListener('click', (e) => {
+  if (e.target.id === 'forecastDetailToast') closeForecastDetail();
+});
+
+document.getElementById('lodgeDailyGoButton').addEventListener('click', async (e) => {
+  e.stopPropagation(); e.preventDefault();
+  const toast = document.getElementById('lodgeDailyToast');
+  try {
+    const frames = await loadTimelapseFrames(_tlMode);
+    if (!frames.length) {
+      closeDailyToast();
+      alert(_tlMode in MODE_HOURS ? `No frames available from the last ${MODE_HOURS[_tlMode]} hours.` : 'No frames available for the selected date range.');
+      return;
+    }
+    _resumeAfterSettings = false;
+    toast.style.display = 'none';
+    _lodgeFrameMs = Math.round(parseFloat(tlDurationInput().value) * 1000) || 250;
+    lodgeShowTimelapse(frames);
+  } catch (err) { closeDailyToast(); alert('Unable to load timelapse: ' + err.message); }
+});
+
+document.getElementById('lodgeBackButton').addEventListener('click', (e) => {
+  e.stopPropagation(); lodgeBackToLive();
+});
+
+let _lodgeFrameFlip = false;
+let _lodgeFadeTimer = null;
+function showLodgeFrame(instant) {
+  const frames = _lodgeAnimationFrames;
+  if (frames.length === 0) return;
+  if (_lodgeAnimationIndex >= frames.length) _lodgeAnimationIndex = 0;
+  if (_lodgeAnimationIndex < 0) _lodgeAnimationIndex = frames.length - 1;
+
+  const { date, time } = frames[_lodgeAnimationIndex];
+  const [hh, mm] = time.split('-');
+  const src = `frames/${date}/${_activeCam}/${time}.jpg`;
+
+  const imgA = document.getElementById('lodgeAnimationFrame');
+  const imgB = document.getElementById('lodgeAnimationFrameB');
+
+  if (instant) {
+    clearTimeout(_lodgeFadeTimer);
+    imgA.src = src;
+    imgB.style.transition = 'none';
+    imgB.style.opacity = '0';
+  } else {
+    // Load into the hidden layer, then fade it in
+    const frameMs = _lodgeFrameMs;
+    const fadeMs = Math.min(600, Math.max(180, Math.round(frameMs * 0.6)));
+    clearTimeout(_lodgeFadeTimer);
+    imgB.onload = () => {
+      imgB.style.transition = `opacity ${fadeMs}ms ease`;
+      imgB.style.opacity = '1';
+      _lodgeFadeTimer = setTimeout(() => {
+        imgA.src = src;
+        imgB.style.transition = 'none';
+        imgB.style.opacity = '0';
+      }, fadeMs + 20);
+    };
+    imgB.src = src;
+  }
+
+  // Round minute down to the nearest 10 so a capture at 10:31 reads as 10:30
+  // (the cams publish fresh frames on the 10-min mark; our save time drifts
+  // a minute or two behind, which we don't want to surface to viewers).
+  const mmRounded = String(Math.floor(parseInt(mm, 10) / 10) * 10).padStart(2, '0');
+  const utcDate = new Date(`${date}T${hh}:${mmRounded}:00Z`);
+  const weekday = utcDate.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' });
+  const timeStr = utcDate.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', hour12: true });
+  // Split hour / minute / AM-PM so we can anchor the hour's RIGHT edge; that
+  // keeps the minute, colon, and meridiem in a stable horizontal position
+  // across "9:50 AM" → "10:00 AM" transitions.
+  const m = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(timeStr);
+  const html = m
+    ? `${weekday} <span class="tl-hour">${m[1]}</span>:${m[2]} ${m[3]}`
+    : `${weekday} ${timeStr}`;
+  document.getElementById('lodgeAnimationOverlay').innerHTML = html;
+  document.getElementById('lodgeFrameCount').textContent = _lodgeAnimationIndex + 1;
+  document.getElementById('lodgeProgressBar').style.setProperty('--lodge-prog', Math.round((_lodgeAnimationIndex + 1) / frames.length * 100) + '%');
+}
+
+let _lodgePaused = false;
+
+function playLodgeAnimation() {
+  _lodgePaused = false;
+  updateLodgePauseIcon();
+  // Starting a fresh play from the end restarts from the first frame.
+  if (_lodgeAnimationIndex >= _lodgeAnimationFrames.length - 1) _lodgeAnimationIndex = 0;
+  const duration = _lodgeFrameMs;
+  showLodgeFrame(true);
+  if (_lodgeAnimationInterval) clearInterval(_lodgeAnimationInterval);
+  _lodgeAnimationInterval = setInterval(() => {
+    if (_lodgeAnimationIndex >= _lodgeAnimationFrames.length - 1) {
+      pauseLodgeAnimation();
+      return;
+    }
+    _lodgeAnimationIndex++;
+    showLodgeFrame();
+  }, duration);
+}
+
+// Tap zones: left 30% = back 1 frame, middle 40% = pause/play, right 30% = forward 1 frame
+document.getElementById('lodgeTapBack').addEventListener('click', (e) => {
+  e.stopPropagation();
+  pauseLodgeAnimation();
+  _lodgeAnimationIndex--;
+  showLodgeFrame(true);
+  showLodgeControls(2000);
+});
+
+document.getElementById('lodgeTapFwd').addEventListener('click', (e) => {
+  e.stopPropagation();
+  pauseLodgeAnimation();
+  _lodgeAnimationIndex++;
+  showLodgeFrame(true);
+  showLodgeControls(2000);
+});
+
+document.getElementById('lodgeTapPause').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (_lodgePaused) playLodgeAnimation();
+  else pauseLodgeAnimation();
+  showLodgeControls(2000);
+});
+
+
+
+let _hintTimer = null;
+document.getElementById('specialNotesHeader').addEventListener('click', () => {
+  const body = document.getElementById('specialNotesBody');
+  const hint = document.getElementById('specialNotesDismissedHint');
+  const text = document.getElementById('specialNotesOverlayText').textContent.trim();
+  const collapsed = body.style.display === 'none';
+  if (collapsed) {
+    // Reopen: cancel any hint animation and hide immediately
+    if (_hintTimer) { clearTimeout(_hintTimer); _hintTimer = null; }
+    hint.style.opacity = '0';
+    hint.style.display = 'none';
+    localStorage.removeItem('dismissedSpecialNote');
+    body.style.display = '';
+  } else {
+    if (text) localStorage.setItem('dismissedSpecialNote', text);
+    body.style.display = 'none';
+    // Fade hint in
+    hint.style.display = 'block';
+    hint.style.opacity = '0';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      hint.style.opacity = '1';
+      _hintTimer = setTimeout(() => {
+        hint.style.opacity = '0';
+        _hintTimer = setTimeout(() => {
+          hint.style.display = 'none';
+          _hintTimer = null;
+        }, 400);
+      }, 3000);
+    }));
+  }
+});
+
+// Swap a webcam that fails to load for a "not available" panel; undo it if a later refresh succeeds.
+function watchWebcam(img) {
+  const section = img.closest('.section');
+  const name = (section.querySelector('.cam-label') || {}).textContent || img.alt.replace(/ Webcam$/, '');
+  const down = () => {
+    section.classList.add('cam-down');
+    if (!section.querySelector('.cam-unavailable')) {
+      section.insertAdjacentHTML('beforeend', `<div class="cam-unavailable"><b>${name}</b> <span>– Current image not available</span></div>`);
+    }
+  };
+  const up = () => {
+    section.classList.remove('cam-down');
+    section.querySelector('.cam-unavailable')?.remove();
+  };
+  img.addEventListener('error', down);
+  img.addEventListener('load', up);
+  if (img.complete && img.naturalWidth === 0) down();
+}
+document.querySelectorAll('#webcamSections .section > .cam-img-wrap > img').forEach(watchWebcam);
+
+// Refresh live cam images every 5 minutes so phones/laptops don't serve a
+// cached stale frame (especially after a cam has been frozen for weeks).
+function refreshLiveCams() {
+  const t = Date.now();
+  const lodge = document.getElementById('lodgeLiveImage');
+  if (lodge && !document.getElementById('lodgeAnimationContainer').style.display) {
+    lodge.src = 'https://www.ski49n.com/webcams/lodge.jpg?t=' + t;
+  }
+  const summit = document.getElementById('summitLiveImage');
+  if (summit) summit.src = 'https://www.ski49n.com/webcams/summit.jpg?t=' + t;
+  const sunrise = document.getElementById('sunriseLiveImage');
+  if (sunrise) sunrise.src = 'https://www.ski49n.com/webcams/sunrise.jpg?t=' + t;
+}
+refreshLiveCams();
+setInterval(refreshLiveCams, 5 * 60 * 1000);
+
+// Section ordering
+const SECTION_DEFS = [
+  { key: 'specialNotes', wrapId: 'secw-specialNotes', inputId: 'order-specialNotes', settingRowId: 'srow-specialNotes', defaultOrder: 1 },
+  { key: 'snowfall',     wrapId: 'secw-snowfall',     inputId: 'order-snowfall',     settingRowId: 'srow-snowfall',     defaultOrder: 2 },
+  { key: 'forecast',     wrapId: 'secw-forecast',     inputId: 'order-forecast',     settingRowId: 'srow-forecast',     defaultOrder: 3 },
+  { key: 'lifts',        wrapId: 'secw-lifts',        inputId: 'order-lifts',        settingRowId: 'srow-lifts',        defaultOrder: 4 },
+  { key: 'webcams',      wrapId: 'secw-webcams',      inputId: 'order-webcams',      settingRowId: 'srow-webcams',      defaultOrder: 5 },
+  { key: 'facebook',     wrapId: 'secw-facebook',     inputId: 'order-facebook',     settingRowId: 'srow-facebook',     defaultOrder: 6 },
+];
+function applyOrder() {
+  SECTION_DEFS.forEach(s => {
+    const input = document.getElementById(s.inputId);
+    const order = input ? (parseInt(input.value) || s.defaultOrder) : s.defaultOrder;
+    const el = document.getElementById(s.wrapId);
+    if (el) el.style.order = order;
+    const row = document.getElementById(s.settingRowId);
+    if (row) row.style.order = order;
+    if (s.key === 'forecast') document.getElementById('srow-forecastTemps').style.order = order;
+  });
+}
+function saveOrder() {
+  const d = {};
+  SECTION_DEFS.forEach(s => {
+    const input = document.getElementById(s.inputId);
+    d[s.key] = input ? (parseInt(input.value) || s.defaultOrder) : s.defaultOrder;
+  });
+  localStorage.setItem('sectionOrder', JSON.stringify(d));
+}
+function isDefaultOrder() {
+  return SECTION_DEFS.every(s => {
+    const input = document.getElementById(s.inputId);
+    return !input || parseInt(input.value) === s.defaultOrder;
+  });
+}
+(function loadSavedOrder() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('sectionOrder'));
+    if (!saved) return;
+    let hasCustom = false;
+    SECTION_DEFS.forEach(s => {
+      if (saved[s.key] !== undefined) {
+        const input = document.getElementById(s.inputId);
+        if (input) input.value = saved[s.key];
+        if (saved[s.key] !== s.defaultOrder) hasCustom = true;
+      }
+    });
+    applyOrder();
+    if (hasCustom) {
+      document.getElementById('toggleCustomOrder').checked = true;
+      document.querySelectorAll('.order-input').forEach(el => el.style.display = '');
+    }
+  } catch(e) {}
+})();
+SECTION_DEFS.forEach(s => {
+  const input = document.getElementById(s.inputId);
+  if (!input) return;
+  input.addEventListener('input', () => {
+    const newVal = parseInt(input.value);
+    if (isNaN(newVal)) return;
+    // Bump all other inputs whose value >= newVal
+    SECTION_DEFS.forEach(other => {
+      if (other.inputId === s.inputId) return;
+      const otherInput = document.getElementById(other.inputId);
+      if (!otherInput) return;
+      if (parseInt(otherInput.value) >= newVal) {
+        otherInput.value = parseInt(otherInput.value) + 1;
+      }
+    });
+    applyOrder();
+    saveOrder();
+  });
+});
+document.getElementById('toggleCustomOrder').addEventListener('change', function() {
+  if (this.checked) {
+    document.querySelectorAll('.order-input').forEach(el => el.style.display = '');
+  } else {
+    if (!isDefaultOrder()) {
+      if (!confirm('Reset sections to default order?')) { this.checked = true; return; }
+      SECTION_DEFS.forEach(s => {
+        const input = document.getElementById(s.inputId);
+        if (input) input.value = s.defaultOrder;
+      });
+      applyOrder();
+      localStorage.removeItem('sectionOrder');
+    }
+    document.querySelectorAll('.order-input').forEach(el => el.style.display = 'none');
+  }
+});
+</script>
+<!-- TEST: the Quarter Monkey bus flies in, lands on a day in the forecast, blasts off, and loops.
+     Everything for it is in this block and assets/quarter-monkey-bus.png. -->
+<style>
+#forecastGrid { z-index: 5; }
+.bus-layer { position: absolute; overflow: hidden; pointer-events: none; }
+.bus { position: absolute; left: 0; top: 0; transform-origin: 72% 100%; will-change: transform; }
+.bus img { display: block; width: 100%; position: relative; }
+.bus-rainbow { position: absolute; left: 92%; top: 25%; width: 228px; height: 26px; transform-origin: 0 50%; opacity: 0; overflow: hidden; }
+.bus-rainbow svg { position: absolute; left: 0; top: 0; width: 264px; height: 26px; animation: busWave 0.4s steps(2) infinite; }
+@keyframes busWave { from { transform: translateX(-24px); } to { transform: none; } }
+.bus-puff { position: absolute; border-radius: 50%; background: radial-gradient(circle, #f8fafc 0%, #cbd5e1 55%, rgba(148,163,184,0) 72%); opacity: 0; }
+</style>
+<script>
+(() => {
+  // The day the bus lands on: 'Sun' … 'Sat', or 'Today'. ?bus=mon in the address tries another one.
+  // A day that isn't in the forecast falls back to the middle column.
+  const BUS_DAY = 'Sat';
+  const LOOP_MS = 8000;
+  const want = (new URLSearchParams(location.search).get('bus') || BUS_DAY).slice(0, 3).toLowerCase();
+  const grid = document.getElementById('forecastGrid');
+  let lastKey = '';
+
+  function pickColumn(cols) {
+    const name = c => c.querySelector('.fc-h').textContent.trim().slice(0, 3).toLowerCase();
+    return cols.find(c => name(c) === want) || cols[Math.floor(cols.length / 2)];
+  }
+
+  function startBus() {
+    const cols = [...grid.querySelectorAll('.fc-col')];
+    if (!cols.length || !grid.offsetWidth) return;
+    const col = pickColumn(cols), head = col.querySelector('.fc-h');
+    // offset* values ignore the Text size zoom, so the bus lands right at any size
+    let pageTop = 0;
+    for (let el = grid; el; el = el.offsetParent) pageTop += el.offsetTop;
+    const key = [grid.offsetWidth, pageTop, col.offsetLeft, col.offsetWidth].join();
+    const old = grid.querySelector('.bus-layer');
+    if (old && key === lastKey) return;
+    lastKey = key;
+    if (old) old.remove();
+
+    const side = grid.offsetLeft;
+    const H = 40, W = Math.round(H * 360 / 186);             // the small GIFs are 32px tall
+    const layer = document.createElement('div');
+    layer.className = 'bus-layer';
+    layer.setAttribute('aria-hidden', 'true');
+    const layerW = grid.offsetWidth + side * 2;
+    Object.assign(layer.style, { left: `${-side}px`, top: `${-pageTop}px`, width: `${layerW}px`, height: `${pageTop + grid.offsetHeight}px` });
+    const bus = document.createElement('div');
+    bus.className = 'bus';
+    bus.style.width = `${W}px`;
+    // Nyan Cat rainbow: six flat stripes in blocks that step up and down, swapping places as it flies
+    const colors = ['#ff1212', '#ffa010', '#ffff00', '#3be80c', '#10a8ff', '#7a45ff'];
+    let stripes = '';
+    for (let k = 0; k < 22; k++) colors.forEach((c, n) => {
+      stripes += `<rect x="${k * 12}" y="${n * 4 + (k % 2 ? 2 : 0)}" width="12.3" height="${n < 5 ? 4.4 : 4}" fill="${c}"/>`;
+    });
+    bus.innerHTML = `<div class="bus-rainbow"><svg viewBox="0 0 264 26">${stripes}</svg></div>` + '<img src="assets/quarter-monkey-bus.png" alt="">';
+    layer.appendChild(bus);
+    grid.appendChild(layer);
+
+    // Parked: wheels on the top edge of the day's header
+    const x = Math.max(2, Math.min(layerW - W - 2, side + col.offsetLeft + col.offsetWidth / 2 - W / 2));
+    const y = pageTop + col.offsetTop + head.offsetTop - H + 3;
+    const at = (dx, dy, deg = 0, sx = 1, sy = 1) => `translate(${x + dx}px, ${y + dy}px) rotate(${deg}deg) scale(${sx}, ${sy})`;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { bus.style.transform = at(0, 0); return; }
+
+    const inX = layerW - x + 40, climb = 48;                 // how far right it starts; blast-off angle
+    const rad = climb * Math.PI / 180;
+    const far = Math.min((x + W * 4.4) / Math.cos(rad), (y + W * 4.4) / Math.sin(rad));
+    const up = d => [-Math.cos(rad) * d, -Math.sin(rad) * d];
+    const frames = [
+      { offset: 0, transform: at(inX, -150, -14), easing: 'linear' },
+      { offset: 0.10, transform: at(inX * 0.52, -72, -12), easing: 'linear' },
+      { offset: 0.17, transform: at(inX * 0.22, -24, -5), easing: 'ease-out' },
+      { offset: 0.24, transform: at(0, 0, 3), easing: 'ease-out' },
+      { offset: 0.26, transform: at(0, 0, 0, 1.06, 0.88), easing: 'ease-out' },
+      { offset: 0.285, transform: at(0, -7, 1), easing: 'ease-in' },
+      { offset: 0.31, transform: at(0, 0, 0, 1.03, 0.95), easing: 'ease-out' },
+      { offset: 0.33, transform: at(0, 0), easing: 'linear' },
+      { offset: 0.50, transform: at(0, 0), easing: 'linear' },
+    ];
+    for (let i = 1; i <= 11; i++)                             // engine rumble, building up
+      frames.push({ offset: 0.50 + i * 0.01, transform: at((i % 2 ? 1 : -1) * (0.5 + i * 0.12), i % 3 ? 0 : -1.5, i % 2 ? 0.6 : -0.6), easing: 'linear' });
+    frames.push(
+      { offset: 0.66, transform: at(4, 0, climb - 14), easing: 'ease-in' },
+      { offset: 0.68, transform: at(...up(far * 0.04), climb), easing: 'cubic-bezier(.45,0,.9,.6)' },
+      { offset: 0.82, transform: at(...up(far), climb) },
+      { offset: 1, transform: at(...up(far), climb) });
+    const loop = { duration: LOOP_MS, iterations: Infinity };
+    bus.animate(frames, loop);
+
+    bus.querySelector('.bus-rainbow').animate([
+      { offset: 0, opacity: 1, transform: 'scaleX(1)' },
+      { offset: 0.17, opacity: 1, transform: 'scaleX(0.9)' },
+      { offset: 0.24, opacity: 1, transform: 'scaleX(0)' },
+      { offset: 0.241, opacity: 0, transform: 'scaleX(0)' },
+      { offset: 0.56, opacity: 0, transform: 'scaleX(0)' },
+      { offset: 0.561, opacity: 1, transform: 'scaleX(0)' },
+      { offset: 0.65, opacity: 1, transform: 'scaleX(0.12)' },   // then it stretches out from the day as the bus climbs
+      { offset: 0.69, opacity: 1, transform: 'scaleX(0.2)' },
+      { offset: 0.735, opacity: 1, transform: 'scaleX(0.55)' },
+      { offset: 0.775, opacity: 1, transform: 'scaleX(1)' },
+      { offset: 1, opacity: 1, transform: 'scaleX(1)' },
+    ], loop);
+
+    // Smoke left behind on the day
+    for (let i = 0; i < 9; i++) {
+      const p = document.createElement('div'), size = 14 + (i * 7) % 13;
+      p.className = 'bus-puff';
+      Object.assign(p.style, { width: `${size}px`, height: `${size}px`, left: `${x + W * 0.88}px`, top: `${y + H - size * 0.8}px` });
+      layer.insertBefore(p, bus);
+      const t = 0.57 + i * 0.015, dx = ((i * 37) % 80) - 34, dy = -4 - (i * 11) % 18;
+      p.animate([
+        { offset: 0, opacity: 0, transform: 'scale(0.2)' },
+        { offset: t, opacity: 0, transform: 'scale(0.2)', easing: 'ease-out' },
+        { offset: t + 0.03, opacity: 0.95, transform: `translate(${dx * 0.5}px, ${dy * 0.4}px) scale(1)`, easing: 'ease-out' },
+        { offset: t + 0.19, opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(2)` },
+        { offset: 1, opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(2)` },
+      ], loop);
+    }
+
+    // The day's header dips as the bus lands on it
+    head.animate([
+      { offset: 0, transform: 'none' }, { offset: 0.24, transform: 'none' },
+      { offset: 0.26, transform: 'translateY(3px)' }, { offset: 0.29, transform: 'none' }, { offset: 1, transform: 'none' },
+    ], loop);
+  }
+
+  const queue = () => requestAnimationFrame(startBus);
+  new MutationObserver(queue).observe(grid, { childList: true });
+  new ResizeObserver(queue).observe(document.body);           // sections above opening or closing, Text size
+  queue();
+})();
+</script>
+</body>
+</html>
