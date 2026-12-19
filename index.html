@@ -1376,6 +1376,8 @@ async function loadForecast() {
 
       const card = document.createElement('div');
       card.className = 'fc-col';
+      const cardStart = (day || night).start;
+      if (cardStart) card.dataset.date = new Date(cardStart).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
       card.innerHTML = `
         <div class="fc-h">${headerName}</div>
         <div class="fc-band" data-band="day"></div>
@@ -2913,6 +2915,152 @@ document.getElementById('toggleCustomOrder').addEventListener('change', function
     document.querySelectorAll('.order-input').forEach(el => el.style.display = 'none');
   }
 });
+</script>
+<!-- The Quarter Monkey bus flies in, lands on a date in the forecast, blasts off, and loops.
+     It shows from BUS.from through the end of BUS.land (Pacific), then stops by itself; after that
+     this block and assets/quarter-monkey-bus.png can be deleted. -->
+<style>
+.bus-layer { position: absolute; overflow: hidden; pointer-events: none; }
+.bus { position: absolute; left: 0; top: 0; transform-origin: 72% 100%; will-change: transform; }
+.bus a { display: block; position: relative; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bus img { display: block; width: 100%; }
+.bus-rainbow { position: absolute; left: 92%; top: 25%; width: 228px; height: 26px; transform-origin: 0 50%; opacity: 0; overflow: hidden; }
+.bus-rainbow svg { position: absolute; left: 0; top: 0; width: 264px; height: 26px; animation: busWave 0.4s steps(2) infinite; }
+@keyframes busWave { from { transform: translateX(-24px); } to { transform: none; } }
+.bus-puff { position: absolute; border-radius: 50%; background: radial-gradient(circle, #f8fafc 0%, #cbd5e1 55%, rgba(148,163,184,0) 72%); opacity: 0; }
+</style>
+<script>
+(() => {
+  const BUS = { from: '2026-12-29', land: '2027-01-02', link: 'https://www.instagram.com/p/Dg879iWAtQ3/?evlk=d2cydmlrcnUweDdi' };
+  const LOOP_MS = 8000;
+  const grid = document.getElementById('forecastGrid');
+  let lastKey = '', loopStart = null;
+
+  const pacificDate = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+
+  // Just after midnight the forecast can have two columns for one date (the rest of the night, then the day): take the day
+  function pickColumn() {
+    const today = pacificDate();
+    if (today < BUS.from || today > BUS.land) return null;
+    return [...grid.querySelectorAll(`.fc-col[data-date="${BUS.land}"]`)].pop() || null;
+  }
+
+  function startBus() {
+    const col = pickColumn(), old = grid.querySelector('.bus-layer');
+    if (!col) {
+      if (old) { old.remove(); grid.style.zIndex = ''; grid.querySelectorAll('.fc-h').forEach(h => h.getAnimations().forEach(a => a.cancel())); }
+      return;
+    }
+    if (!grid.offsetWidth) return;
+    const head = col.querySelector('.fc-h');
+    // offset* values ignore the Text size zoom, so the bus lands right at any size
+    let pageTop = 0;
+    for (let el = grid; el; el = el.offsetParent) pageTop += el.offsetTop;
+    const key = [grid.offsetWidth, pageTop, col.offsetLeft, col.offsetWidth].join();
+    if (old && key === lastKey) return;
+    lastKey = key;
+    if (old) { old.remove(); head.getAnimations().forEach(a => a.cancel()); }
+    grid.style.zIndex = 5;
+
+    const side = grid.offsetLeft;
+    const H = 40, W = Math.round(H * 360 / 186);             // the small GIFs are 32px tall
+    const layer = document.createElement('div');
+    layer.className = 'bus-layer';
+    const layerW = grid.offsetWidth + side * 2;
+    Object.assign(layer.style, { left: `${-side}px`, top: `${-pageTop}px`, width: `${layerW}px`, height: `${pageTop + grid.offsetHeight}px` });
+    const bus = document.createElement('div');
+    bus.className = 'bus';
+    bus.style.width = `${W}px`;
+    // Nyan Cat rainbow: six flat stripes in blocks that step up and down, swapping places as it flies
+    const colors = ['#ff1212', '#ffa010', '#ffff00', '#3be80c', '#10a8ff', '#7a45ff'];
+    let stripes = '';
+    for (let k = 0; k < 22; k++) colors.forEach((c, n) => {
+      stripes += `<rect x="${k * 12}" y="${n * 4 + (k % 2 ? 2 : 0)}" width="12.3" height="${n < 5 ? 4.4 : 4}" fill="${c}"/>`;
+    });
+    bus.innerHTML = `<div class="bus-rainbow"><svg viewBox="0 0 264 26">${stripes}</svg></div>` +
+      `<a href="${BUS.link}" target="_blank" rel="noopener"><img src="assets/quarter-monkey-bus.png" alt="Quarter Monkey on Instagram" draggable="false"></a>`;
+    bus.querySelector('a').addEventListener('click', e => e.stopPropagation());
+    layer.appendChild(bus);
+    grid.appendChild(layer);
+
+    // Parked: wheels on the top edge of the day's header
+    const x = Math.max(2, Math.min(layerW - W - 2, side + col.offsetLeft + col.offsetWidth / 2 - W / 2));
+    const y = pageTop + col.offsetTop + head.offsetTop - H + 3;
+    const at = (dx, dy, deg = 0, sx = 1, sy = 1) => `translate(${x + dx}px, ${y + dy}px) rotate(${deg}deg) scale(${sx}, ${sy})`;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { bus.style.transform = at(0, 0); return; }
+
+    const inX = layerW - x + 40, climb = 48;                 // how far right it starts; blast-off angle
+    const rad = climb * Math.PI / 180;
+    const far = Math.min((x + W * 4.4) / Math.cos(rad), (y + W * 4.4) / Math.sin(rad));
+    const up = d => [-Math.cos(rad) * d, -Math.sin(rad) * d];
+    const frames = [
+      { offset: 0, transform: at(inX, -150, -14), easing: 'linear' },
+      { offset: 0.10, transform: at(inX * 0.52, -72, -12), easing: 'linear' },
+      { offset: 0.17, transform: at(inX * 0.22, -24, -5), easing: 'ease-out' },
+      { offset: 0.24, transform: at(0, 0, 3), easing: 'ease-out' },
+      { offset: 0.26, transform: at(0, 0, 0, 1.06, 0.88), easing: 'ease-out' },
+      { offset: 0.285, transform: at(0, -7, 1), easing: 'ease-in' },
+      { offset: 0.31, transform: at(0, 0, 0, 1.03, 0.95), easing: 'ease-out' },
+      { offset: 0.33, transform: at(0, 0), easing: 'linear' },
+      { offset: 0.50, transform: at(0, 0), easing: 'linear' },
+    ];
+    for (let i = 1; i <= 11; i++)                             // engine rumble, building up
+      frames.push({ offset: 0.50 + i * 0.01, transform: at((i % 2 ? 1 : -1) * (0.5 + i * 0.12), i % 3 ? 0 : -1.5, i % 2 ? 0.6 : -0.6), easing: 'linear' });
+    frames.push(
+      { offset: 0.66, transform: at(4, 0, climb - 14), easing: 'ease-in' },
+      { offset: 0.68, transform: at(...up(far * 0.04), climb), easing: 'cubic-bezier(.45,0,.9,.6)' },
+      { offset: 0.82, transform: at(...up(far), climb) },
+      { offset: 1, transform: at(...up(far), climb) });
+    const loop = { duration: LOOP_MS, iterations: Infinity };
+    // Every piece shares one start, so a rebuild (a section above loading in) doesn't restart the flight
+    if (loopStart === null) loopStart = document.timeline.currentTime;
+    const play = (el, frames) => { const a = el.animate(frames, loop); if (loopStart !== null) a.startTime = loopStart; };
+    play(bus, frames);
+
+    play(bus.querySelector('.bus-rainbow'), [
+      { offset: 0, opacity: 1, transform: 'scaleX(1)' },
+      { offset: 0.17, opacity: 1, transform: 'scaleX(0.9)' },
+      { offset: 0.24, opacity: 1, transform: 'scaleX(0)' },
+      { offset: 0.241, opacity: 0, transform: 'scaleX(0)' },
+      { offset: 0.56, opacity: 0, transform: 'scaleX(0)' },
+      { offset: 0.561, opacity: 1, transform: 'scaleX(0)' },
+      { offset: 0.65, opacity: 1, transform: 'scaleX(0.12)' },   // then it stretches out from the day as the bus climbs
+      { offset: 0.69, opacity: 1, transform: 'scaleX(0.2)' },
+      { offset: 0.735, opacity: 1, transform: 'scaleX(0.55)' },
+      { offset: 0.775, opacity: 1, transform: 'scaleX(1)' },
+      { offset: 1, opacity: 1, transform: 'scaleX(1)' },
+    ]);
+
+    // Smoke left behind on the day
+    for (let i = 0; i < 9; i++) {
+      const p = document.createElement('div'), size = 14 + (i * 7) % 13;
+      p.className = 'bus-puff';
+      Object.assign(p.style, { width: `${size}px`, height: `${size}px`, left: `${x + W * 0.88}px`, top: `${y + H - size * 0.8}px` });
+      layer.insertBefore(p, bus);
+      const t = 0.57 + i * 0.015, dx = ((i * 37) % 80) - 34, dy = -4 - (i * 11) % 18;
+      play(p, [
+        { offset: 0, opacity: 0, transform: 'scale(0.2)' },
+        { offset: t, opacity: 0, transform: 'scale(0.2)', easing: 'ease-out' },
+        { offset: t + 0.03, opacity: 0.95, transform: `translate(${dx * 0.5}px, ${dy * 0.4}px) scale(1)`, easing: 'ease-out' },
+        { offset: t + 0.19, opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(2)` },
+        { offset: 1, opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(2)` },
+      ]);
+    }
+
+    // The day's header dips as the bus lands on it
+    play(head, [
+      { offset: 0, transform: 'none' }, { offset: 0.24, transform: 'none' },
+      { offset: 0.26, transform: 'translateY(3px)' }, { offset: 0.29, transform: 'none' }, { offset: 1, transform: 'none' },
+    ]);
+  }
+
+  const queue = () => requestAnimationFrame(startBus);
+  new MutationObserver(queue).observe(grid, { childList: true });
+  new ResizeObserver(queue).observe(document.body);           // sections above opening or closing, Text size
+  setInterval(queue, 30 * 1000);                               // a page left open gets the bus, and loses it, on time
+  document.addEventListener('visibilitychange', queue);
+  queue();
+})();
 </script>
 <script data-goatcounter="https://49status.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
