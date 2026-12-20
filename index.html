@@ -1213,7 +1213,7 @@ async function loadForecast() {
     const allPeriods = names.map((name, i) => ({
       name,
       start: starts[i],
-      temperature: parseInt(temps[i]) || null,
+      temperature: Number.isNaN(parseInt(temps[i])) ? null : parseInt(temps[i]), // 0° is a real temperature
       detailedForecast: texts[i] || '',
       isDaytime: labels[i] === 'High'
     }));
