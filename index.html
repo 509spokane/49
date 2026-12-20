@@ -1467,7 +1467,7 @@ function loadTrailMap() {
   const box = document.getElementById('trailMap');
   if (!box || box.firstChild) return;
   const f = document.createElement('iframe');
-  f.title = 'Trail map of open runs'; f.loading = 'lazy'; f.src = 'trail-map/index.html?v=1';
+  f.title = 'Trail map of open runs'; f.loading = 'lazy'; f.src = 'trail-map/index.html?v=2';
   f.style.cssText = 'display:block;width:100%;max-width:560px;height:1px;border:0;';
   window.addEventListener('message', e => {
     if (e.origin !== location.origin || e.source !== f.contentWindow || !(e.data && e.data.trailMapHeight)) return;

@@ -22,7 +22,7 @@ main{max-width:560px;margin:0;padding:4px 0 6px}
 </style></head><body><main>
 <div class="tabs" id="tabs"></div>
 <div id="view"><svg id="map" xmlns="http://www.w3.org/2000/svg"><image href="map.webp" width="1097" height="664.3"/><linearGradient id="haze" gradientUnits="userSpaceOnUse" x1="0" y1="190" x2="0" y2="340"><stop offset="0" stop-color="#e3eefa" stop-opacity="0"/><stop offset="1" stop-color="#e3eefa" stop-opacity=".5"/></linearGradient><linearGradient id="hazeCentral" gradientUnits="userSpaceOnUse" x1="0" y1="80" x2="0" y2="530"><stop offset="0" stop-color="#e3eefa" stop-opacity=".42"/><stop offset=".44" stop-color="#e3eefa" stop-opacity=".46"/><stop offset=".62" stop-color="#e3eefa" stop-opacity=".57"/><stop offset="1" stop-color="#e3eefa" stop-opacity=".57"/></linearGradient><rect id="fade" width="1097" height="664.3" fill="url(#haze)" pointer-events="none"/><polygon id="far" fill="#f1f6fc" opacity=".72" pointer-events="none" points="0,0 553,0 553,94 531,104 508,113 485,121 462,128 438,134 414,140 391,147 369,157 346,167 324,175 300,183 277,190 254,198 230,205 206,210 183,217 160,223 136,228 112,234 89,243 66,252 44,261 22,271 0,282"/><polygon id="farWest" fill="#f1f6fc" opacity=".72" pointer-events="none" points="613,0 613,91 659,98 704,107 748,117 791,134 834,150 878,163 923,173 967,166 1011,155 1056,143 1070,146 1097,156 1097,0"/><g id="hl"></g><g id="labels"></g></svg></div>
-<div class="key"><span>Bold runs are open, gray are closed</span><span id="hint">Tap the map to zoom in</span></div>
+<div class="key"><span id="legend">Bold runs are open, gray are closed</span><span id="hint">Tap the map to zoom in</span></div>
 <div id="none"></div>
 <div id="also"></div>
 <p class="credit">Trail map by <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" rel="noopener">49 Degrees North</a></p>
@@ -90,7 +90,7 @@ $('view').onclick = e => zoom(!$('view').classList.contains('in'), e);
   // No live status, no map: the home page keeps showing its own list
   try { runs = (await fetch('https://49.todd-0ce.workers.dev?t=' + Date.now()).then(r => r.json())).runs || []; } catch {}
   if (!runs.length) { $('view').remove(); document.querySelector('.key').remove(); $('none').textContent = 'Run status is not available right now.'; return; }
-  for (const r of runs) r.status = /groom|open/i.test(r.status) ? 'Open' : 'Closed';
+  for (const r of runs) { r.groomed = /groom/i.test(r.status); r.status = r.groomed || /open/i.test(r.status) ? 'Open' : 'Closed'; }
   const doc = new DOMParser().parseFromString(labels, 'image/svg+xml').documentElement;
   $('labels').append(...[...doc.childNodes].map(n => document.importNode(n, true)));
   const openLabels = new Set(), seen = new Set();   // seen: open runs whose name is on the map
@@ -102,7 +102,7 @@ $('view').onclick = e => zoom(!$('view').classList.contains('in'), e);
   for (const id of ['Most_difficult', 'More_difficult', 'Easy']) for (const g of $('labels').querySelector('#' + id).children) {
     let k = key(g.id.replace(/_x27_/g, '').replace(/_x34_/g, '4').replace(/_\d_$/, ''));
     k = { holeinthewater: 'holeinthewall', goldenpanalley: 'uppergoldpanalley', benandrusway: 'benandrasway' }[k] || k;
-    if (!openLabels.has(k)) g.classList.add('dim'); else g.classList.add('bold'), seen.add(k);
+    if (!openLabels.has(k)) g.classList.add('dim'); else g.classList.add('bold'), g.dataset.k = k, seen.add(k);
   }
   // Closed runs go gray (keeping their white outlines), so a closed blue or green run can't pass for an open one
   for (const e of $('labels').querySelectorAll('.dim *')) {
@@ -132,10 +132,10 @@ $('view').onclick = e => zoom(!$('view').classList.contains('in'), e);
     d.prepend(d.lastElementChild);   // white edge behind the black, so the points stay sharp
     d.setAttribute('transform', `translate(${to[0]} ${to[1]}) scale(${k}) translate(${-(b.x + b.width / 2)} ${-(b.y + b.height / 2)})`);
   }
-  // A run listed as upper and lower, with only one of them open: that part of its line stays bold, the rest goes gray
-  const open = n => runs.some(x => key(x.name) === n && x.status !== 'Closed');
+  // A run listed as upper and lower whose two parts differ: an open part stays bold, a closed one goes gray
+  const state = n => { const x = runs.find(x => key(x.name) === n); return !x || x.status === 'Closed' ? 0 : x.groomed ? 2 : 1; };   // closed, open, groomed
   for (const n in SPLIT) {
-    const up = open(n + 'upper'), low = open(n + 'lower');
+    const up = state(n + 'upper'), low = state(n + 'lower');
     if (up === low) continue;
     const cutY = Math.max(...half(shapes[SPLIT[n]], true).match(/,[\d.]+/g).map(v => +v.slice(1)));
     const g = [...$('labels').querySelectorAll('.bold')].find(e => key(e.id.replace(/_\d_$/, '')) === n);
@@ -150,11 +150,25 @@ $('view').onclick = e => zoom(!$('view').classList.contains('in'), e);
         const isOpen = top ? up : low, q = el('path');
         q.setAttribute('d', part[top]);
         q.setAttribute('style', `fill:none;stroke:${isOpen ? c.stroke : '#4b5563'};stroke-width:${isOpen ? c.strokeWidth : parseFloat(c.strokeWidth) / 2.2};opacity:${isOpen ? 1 : .55}`);
+        if (isOpen === 1) q.dataset.plain = '';
         e.before(q);
       }
       e.remove();
     }
   }
+  // Groomed runs get a wider line, with a white stripe down the middle like corduroy
+  const groomed = new Set(runs.filter(r => r.groomed).map(r => { const k = ALIAS[key(r.name)] || key(r.name); return SPLIT[k.replace(/(upper|lower)$/, '')] ? k.replace(/(upper|lower)$/, '') : k; }));
+  const isLine = c => c.fill === 'none' && c.stroke !== 'none' && c.opacity === '1' && Math.min(...c.stroke.match(/\d+/g).slice(0, 3)) <= 235;
+  const stripes = [];
+  for (const g of $('labels').querySelectorAll('.bold')) {
+    if (!groomed.has(g.dataset.k)) continue;
+    for (const e of g.querySelectorAll('path,line,polyline')) {
+      const c = getComputedStyle(e); if (!isLine(c) || 'plain' in e.dataset) continue;
+      const w = parseFloat(c.strokeWidth) * 1.35, q = e.cloneNode();
+      e.style.strokeWidth = w; stripes.push([e, q, w * .34]);
+    }
+  }
+  if (stripes.length) $('legend').textContent = 'Bold is open, striped is groomed, gray is closed';
   // A white edge under every open line
   const edge = el('g'); $('labels').before(edge);
   for (const e of $('labels').querySelectorAll('.bold path,.bold line,.bold polyline')) {
@@ -163,6 +177,7 @@ $('view').onclick = e => zoom(!$('view').classList.contains('in'), e);
     const q = e.cloneNode(); q.removeAttribute('id'); q.removeAttribute('class');
     q.setAttribute('style', `fill:none;stroke:#fff;stroke-linecap:round;stroke-width:${parseFloat(c.strokeWidth) + 2.4}`); edge.append(q);
   }
+  for (const [e, q, w] of stripes) { q.removeAttribute('id'); q.style.stroke = '#fff'; q.style.strokeWidth = w; e.after(q); }
   for (const r of runs) {
     const k = ALIAS[key(r.name)] || key(r.name);
     r.offMap = CROPPED.includes(k) || !(seen.has(k) || seen.has(k.replace(/(upper|lower)$/, '')));
