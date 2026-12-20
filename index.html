@@ -1467,8 +1467,13 @@ function loadTrailMap() {
   const box = document.getElementById('trailMap');
   if (!box || box.firstChild) return;
   const f = document.createElement('iframe');
-  f.title = 'Trail map of open runs'; f.loading = 'lazy'; f.src = 'trail-map/index.html?v=2';
+  f.title = 'Trail map of open runs'; f.loading = 'lazy'; f.src = 'trail-map/index.html?v=3';
   f.style.cssText = 'display:block;width:100%;max-width:560px;height:1px;border:0;';
+  // iPhone Safari draws what's inside a frame too wide when the page is enlarged by Text size, so the
+  // enlarging is undone here and the map page enlarges its own words instead.
+  const fit = () => { f.style.zoom = 1 / (TEXT_ZOOM[textSizeSelect.value] || 1); };
+  fit();
+  textSizeSelect.addEventListener('change', fit);
   window.addEventListener('message', e => {
     if (e.origin !== location.origin || e.source !== f.contentWindow || !(e.data && e.data.trailMapHeight)) return;
     f.style.height = e.data.trailMapHeight + 'px';
