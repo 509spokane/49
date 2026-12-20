@@ -1,11 +1,11 @@
 {
- "generated": "2026-12-20T05:26-08:00",
+ "generated": "2026-12-20T12:08-08:00",
  "firstSnapshot": "2026-09-30",
  "snapshotCount": 59,
- "reportCount": 38,
+ "reportCount": 39,
  "obsSources": {
   "resort": 23,
-  "openmeteo": 68,
+  "openmeteo": 69,
   "snotel": 69
  },
  "season": {
@@ -2926,7 +2926,8 @@
      "resort": {
       "in": 0.0,
       "updated": "12/20/26 5:25am"
-     }
+     },
+     "openmeteo": 0.0
     }
    }
   },
