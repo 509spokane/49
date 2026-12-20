@@ -32,8 +32,9 @@ main{max-width:560px;margin:0;padding:4px 0 6px}
 const textSize = () => document.documentElement.style.setProperty('--t', { large: 1.12, larger: 1.25 }[localStorage.getItem('textSize')] || 1);
 textSize(); addEventListener('storage', textSize);
 // Left to right, as the mountain is drawn. Each section is a rectangle on the one mountain picture: x, y, width, height
+// wide: drawn this many times the width of the screen, opening at its right end, to be swiped sideways
 const SECTIONS = {
-  'SUNRISE BASIN': { title: 'Sunrise', box: [5, 114, 480, 271] },
+  'SUNRISE BASIN': { title: 'Sunrise', box: [5, 114, 480, 271], wide: 2 },
   'CENTRAL BASIN': { title: 'Central', box: [431, 80, 293, 450] },
   'WEST BASIN':    { title: 'West',    box: [694, 101, 386, 302] },
 };
@@ -77,13 +78,14 @@ function show(basin) {
   $('none').textContent = list.length ? '' : 'No runs are open here right now.';
   const off = list.filter(r => r.offMap);
   $('also').textContent = off.length ? 'Also open: ' + off.map(r => r.name).join(', ') : '';
+  $('view').scrollLeft = SECTIONS[basin].wide ? $('view').scrollWidth : 0;
 }
 function zoom(inn, e) {
-  const v = $('view'), m = $('map'), r = m.getBoundingClientRect();
+  const v = $('view'), m = $('map'), r = m.getBoundingClientRect(), wide = SECTIONS[current].wide || 1;
   const fx = e ? (e.clientX - r.left) / r.width : 0, fy = e ? (e.clientY - r.top) / r.height : 0;
-  v.style.height = inn ? v.clientHeight + 'px' : ''; m.style.width = inn ? '250%' : ''; v.classList.toggle('in', inn);
-  if (inn) { const n = m.getBoundingClientRect(); v.scrollLeft = fx * n.width - v.clientWidth / 2; v.scrollTop = fy * n.height - v.clientHeight / 2; }
-  $('hint').textContent = inn ? 'Drag to move, tap to zoom out' : 'Tap the map to zoom in';
+  v.style.height = inn ? v.clientHeight + 'px' : ''; m.style.width = 100 * wide * (inn ? (wide > 1 ? 2 : 2.5) : 1) + '%'; v.classList.toggle('in', inn);
+  if (e) { const n = m.getBoundingClientRect(); v.scrollLeft = fx * n.width - v.clientWidth / 2; v.scrollTop = fy * n.height - v.clientHeight / 2; }
+  $('hint').textContent = inn ? 'Drag to move, tap to zoom out' : wide > 1 ? 'Swipe sideways for more, tap to zoom in' : 'Tap the map to zoom in';
 }
 $('view').onclick = e => zoom(!$('view').classList.contains('in'), e);
 
