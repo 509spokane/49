@@ -691,6 +691,7 @@ body {
     <span id="liftsAsOf" class="sec-asof"></span>
   </div>
   <div id="liftsGrid" style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:2px 12px;"><span style="font-size:12px;color:#94a3b8;">Loading...</span></div>
+  <div id="trailMap"></div>
   <div id="runsGrid"></div>
 </div>
 </div>
@@ -1460,11 +1461,28 @@ function renderRuns(runs) {
   return true;
 }
 
+// The trail map (trail-map/index.html) takes the place of the list of runs once it has drawn itself.
+// If it can't load or has no live status, the list stays.
+function loadTrailMap() {
+  const box = document.getElementById('trailMap');
+  if (!box || box.firstChild) return;
+  const f = document.createElement('iframe');
+  f.title = 'Trail map of open runs'; f.loading = 'lazy'; f.src = 'trail-map/index.html?v=1';
+  f.style.cssText = 'display:block;width:100%;max-width:560px;height:1px;border:0;';
+  window.addEventListener('message', e => {
+    if (e.origin !== location.origin || e.source !== f.contentWindow || !(e.data && e.data.trailMapHeight)) return;
+    f.style.height = e.data.trailMapHeight + 'px';
+    document.getElementById('runsGrid').style.display = 'none';
+  });
+  box.append(f);
+}
+
 async function loadLifts() {
   try {
     const data = await fetchWorker();
     const grid = document.getElementById('liftsGrid');
     const hasRuns = renderRuns(data.runs);
+    if (hasRuns) loadTrailMap();
     if (!data.lifts || !data.lifts.length) {
       grid.innerHTML = hasRuns ? '' : '<span style="font-size:12px;color:#94a3b8;">No lift data available</span>';
       return;
