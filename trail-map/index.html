@@ -6,10 +6,8 @@
 *{box-sizing:border-box}
 body{margin:0;overflow-x:hidden;background:#fff;color:#0f172a;font-family:'DM Sans',system-ui,sans-serif}
 main{max-width:560px;margin:0;padding:4px 0 6px}
-.tabs{display:flex;gap:6px;margin-bottom:8px}
-.tabs button{flex:1;min-height:48px;border:0;border-radius:8px;background:#e2e8f0;color:#334155;font:700 calc(16px*var(--t,1)) 'DM Sans',sans-serif;cursor:pointer;line-height:1.15}
-.tabs small{display:block;font-size:calc(13px*var(--t,1));font-weight:500}
-.tabs button[aria-pressed=true]{background:#1e3a8a;color:#fff}
+.count{font-size:calc(16px*var(--t,1));font-weight:700;color:#334155;margin:0 0 8px}
+.count span{font-weight:500;color:#475569}
 #view{overflow:auto;border-radius:10px;background:#cfe6f5;cursor:zoom-in;-webkit-overflow-scrolling:touch}
 #view.in{cursor:zoom-out}
 #view{max-width:560px}
@@ -20,10 +18,9 @@ main{max-width:560px;margin:0;padding:4px 0 6px}
 #none,#also{font-size:calc(16px*var(--t,1));color:#475569}#none:not(:empty),#also:not(:empty){margin:6px 0}
 .credit{font-size:calc(14px*var(--t,1));color:#64748b;margin:6px 0 0}
 </style></head><body><main>
-<div class="tabs" id="tabs"></div>
+<div class="count" id="count"></div>
 <div id="view"><svg id="map" xmlns="http://www.w3.org/2000/svg"><image href="map.webp" width="1097" height="664.3"/><linearGradient id="haze" gradientUnits="userSpaceOnUse" x1="0" y1="190" x2="0" y2="340"><stop offset="0" stop-color="#e3eefa" stop-opacity="0"/><stop offset="1" stop-color="#e3eefa" stop-opacity=".5"/></linearGradient><linearGradient id="hazeCentral" gradientUnits="userSpaceOnUse" x1="0" y1="80" x2="0" y2="530"><stop offset="0" stop-color="#e3eefa" stop-opacity=".42"/><stop offset=".44" stop-color="#e3eefa" stop-opacity=".46"/><stop offset=".62" stop-color="#e3eefa" stop-opacity=".57"/><stop offset="1" stop-color="#e3eefa" stop-opacity=".57"/></linearGradient><rect id="fade" width="1097" height="664.3" fill="url(#haze)" pointer-events="none"/><polygon id="far" fill="#f1f6fc" opacity=".72" pointer-events="none" points="0,0 553,0 553,94 531,104 508,113 485,121 462,128 438,134 414,140 391,147 369,157 346,167 324,175 300,183 277,190 254,198 230,205 206,210 183,217 160,223 136,228 112,234 89,243 66,252 44,261 22,271 0,282"/><polygon id="farWest" fill="#f1f6fc" opacity=".72" pointer-events="none" points="613,0 613,91 659,98 704,107 748,117 791,134 834,150 878,163 923,173 967,166 1011,155 1056,143 1070,146 1097,156 1097,0"/><g id="hl"></g><g id="labels"></g></svg></div>
 <div class="key"><span id="legend">Bold runs are open, gray are closed</span><span id="hint">Tap the map to zoom in</span></div>
-<div id="none"></div>
 <div id="also"></div>
 <p class="credit">Trail map by <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" rel="noopener">49 Degrees North</a></p>
 </main>
@@ -31,13 +28,11 @@ main{max-width:560px;margin:0;padding:4px 0 6px}
 // The home page's Text size setting enlarges the words here, never the map
 const textSize = () => document.documentElement.style.setProperty('--t', { large: 1.12, larger: 1.25 }[localStorage.getItem('textSize')] || 1);
 textSize(); addEventListener('storage', textSize);
-// Left to right, as the mountain is drawn. Each section is a rectangle on the one mountain picture: x, y, width, height
-// wide: drawn this many times the width of the screen, opening at its right end, to be swiped sideways
-const SECTIONS = {
-  'SUNRISE BASIN': { title: 'Sunrise', box: [5, 114, 480, 271], wide: 2 },
-  'CENTRAL BASIN': { title: 'Central', box: [431, 80, 293, 433] },
-  'WEST BASIN':    { title: 'West',    box: [694, 101, 386, 302] },
-};
+// The whole mountain as one picture, swiped sideways: x, y, width, height of the part shown
+const BOX = [5, 80, 1075, 433];
+const WIDE = 1075 / 258;   // drawn this many times the width of the screen
+const OPEN_AT = 432;       // the map's x at the left edge when it opens: Silver Ridge to Mahre's Gold
+const BASINS = [['SUNRISE BASIN', 'Sunrise'], ['CENTRAL BASIN', 'Central'], ['WEST BASIN', 'West']];
 // Their list's name → their map's name, where the two differ
 const ALIAS = { cherub:'cherhub', cysgladesupper:'uppercysglades', cysgladeslower:'lowercysglades', benandrusway:'benandrasway',
   goldpanalley:'uppergoldpanalley', ridge:'huckleberryridge' };
@@ -48,9 +43,8 @@ const key = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const NS = 'http://www.w3.org/2000/svg';
 const el = (t, c) => { const e = document.createElementNS(NS, t); if (c) e.setAttribute('class', c); return e; };
 const $ = id => document.getElementById(id);
-let shapes = {}, runs = [], current;
-// These two sit between the Central and West views, so when one opens it is named under the map instead
-const CROPPED = ['foolsgold', 'trolleycar'];
+let shapes = {}, runs = [];
+const CROPPED = [];   // runs drawn on the map but cut off: named under it when open
 
 // Keep the part of a line above (or below) where it crosses Beaver Slide; halfway if it never does
 function half(markup, upper) {
@@ -67,25 +61,24 @@ function half(markup, upper) {
   tmp.remove(); beaver.remove();
   return `<path d="${d}"/>`;
 }
-function show(basin) {
-  current = basin; zoom(false);
-  $('map').setAttribute('viewBox', SECTIONS[basin].box.join(' '));
-  $('far').style.display = basin === 'SUNRISE BASIN' ? '' : 'none';   // the mountains behind Huckleberry Ridge, down to the dotted boundary line
-  $('farWest').style.display = basin === 'WEST BASIN' ? '' : 'none';   // and the ones behind Lost Dutchman and Quartzite Ridge
-  $('fade').setAttribute('fill', basin === 'CENTRAL BASIN' ? 'url(#hazeCentral)' : 'url(#haze)');   // Central is tall, so its trees need evening out from top to bottom
-  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.b === basin);
-  const list = runs.filter(r => r.basin === basin && r.status !== 'Closed');
-  $('none').textContent = list.length ? '' : 'No runs are open here right now.';
-  const off = list.filter(r => r.offMap);
+function show() {
+  $('map').setAttribute('viewBox', BOX.join(' '));
+  $('fade').setAttribute('fill', 'url(#hazeCentral)');   // Central is tall, so its trees need evening out from top to bottom
+  const open = runs.filter(r => r.status !== 'Closed');
+  $('count').innerHTML = '';
+  $('count').append(open.length ? open.length + ' run' + (open.length === 1 ? '' : 's') + ' open' : 'No runs are open right now.');
+  if (open.length) { const s = document.createElement('span'); s.textContent = ' · ' + BASINS.map(([b, t]) => t + ' ' + open.filter(r => r.basin === b).length).join(', '); $('count').append(s); }
+  const off = open.filter(r => r.offMap);
   $('also').textContent = off.length ? 'Also open: ' + off.map(r => r.name).join(', ') : '';
-  $('view').scrollLeft = SECTIONS[basin].wide ? $('view').scrollWidth : 0;
+  zoom(false);
+  $('view').scrollLeft = (OPEN_AT - BOX[0]) / BOX[2] * $('map').getBoundingClientRect().width;
 }
 function zoom(inn, e) {
-  const v = $('view'), m = $('map'), r = m.getBoundingClientRect(), wide = SECTIONS[current].wide || 1;
+  const v = $('view'), m = $('map'), r = m.getBoundingClientRect();
   const fx = e ? (e.clientX - r.left) / r.width : 0, fy = e ? (e.clientY - r.top) / r.height : 0;
-  v.style.height = inn ? v.clientHeight + 'px' : ''; m.style.width = 100 * wide * (inn ? (wide > 1 ? 2 : 2.5) : 1) + '%'; v.classList.toggle('in', inn);
+  v.style.height = inn ? v.clientHeight + 'px' : ''; m.style.width = 100 * WIDE * (inn ? 2 : 1) + '%'; v.classList.toggle('in', inn);
   if (e) { const n = m.getBoundingClientRect(); v.scrollLeft = fx * n.width - v.clientWidth / 2; v.scrollTop = fy * n.height - v.clientHeight / 2; }
-  $('hint').textContent = inn ? 'Drag to move, tap to zoom out' : wide > 1 ? 'Swipe sideways for more, tap to zoom in' : 'Tap the map to zoom in';
+  $('hint').textContent = inn ? 'Drag to move, tap to zoom out' : 'Swipe sideways for more, tap to zoom in';
 }
 $('view').onclick = e => zoom(!$('view').classList.contains('in'), e);
 
@@ -94,7 +87,7 @@ $('view').onclick = e => zoom(!$('view').classList.contains('in'), e);
   for (const k in data.shapes) shapes[k === 'Tin_Star' ? 'tinstar_' : key(k)] = data.shapes[k].join('');
   // No live status, no map: the home page keeps showing its own list
   try { runs = (await fetch('https://49.todd-0ce.workers.dev?t=' + Date.now()).then(r => r.json())).runs || []; } catch {}
-  if (!runs.length) { $('view').remove(); document.querySelector('.key').remove(); $('none').textContent = 'Run status is not available right now.'; return; }
+  if (!runs.length) { $('view').remove(); document.querySelector('.key').remove(); $('count').textContent = 'Run status is not available right now.'; return; }
   for (const r of runs) { r.groomed = /groom/i.test(r.status); r.status = r.groomed || /open/i.test(r.status) ? 'Open' : 'Closed'; }
   const doc = new DOMParser().parseFromString(labels, 'image/svg+xml').documentElement;
   $('labels').append(...[...doc.childNodes].map(n => document.importNode(n, true)));
@@ -187,9 +180,7 @@ $('view').onclick = e => zoom(!$('view').classList.contains('in'), e);
     const k = ALIAS[key(r.name)] || key(r.name);
     r.offMap = CROPPED.includes(k) || !(seen.has(k) || seen.has(k.replace(/(upper|lower)$/, '')));
   }
-  const count = b => runs.filter(r => r.basin === b && r.status !== 'Closed').length;
-  for (const b in SECTIONS) { const t = document.createElement('button'); t.dataset.b = b; t.append(SECTIONS[b].title); const s = document.createElement('small'); s.textContent = count(b) + ' open'; t.append(s); t.onclick = () => show(b); $('tabs').append(t); }
-  show(Object.keys(SECTIONS).sort((a, b) => count(b) - count(a))[0]);
+  show();
   // Tell the home page the map is ready, and how tall it is
   if (parent !== window) {
     const tell = () => parent.postMessage({ trailMapHeight: Math.ceil(document.querySelector('main').getBoundingClientRect().height) }, location.origin);

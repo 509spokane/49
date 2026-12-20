@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>49 trail map</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow-x:hidden;background:#fff;color:#0f172a;font-family:'DM Sans',system-ui,sans-serif}
+main{max-width:560px;margin:0;padding:4px 0 6px}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{flex:1;min-height:48px;border:0;border-radius:8px;background:#e2e8f0;color:#334155;font:700 calc(16px*var(--t,1)) 'DM Sans',sans-serif;cursor:pointer;line-height:1.15}
+.tabs small{display:block;font-size:calc(13px*var(--t,1));font-weight:500}
+.tabs button[aria-pressed=true]{background:#1e3a8a;color:#fff}
+#view{overflow:auto;border-radius:10px;background:#cfe6f5;cursor:zoom-in;-webkit-overflow-scrolling:touch}
+#view.in{cursor:zoom-out}
+#view{max-width:560px}
+#view svg{display:block;width:100%}
+.dim{opacity:.55}
+#hl{visibility:hidden}
+.key{display:flex;gap:16px;align-items:center;font-size:calc(14px*var(--t,1));color:#475569;margin:8px 0 6px;flex-wrap:wrap}
+#none,#also{font-size:calc(16px*var(--t,1));color:#475569}#none:not(:empty),#also:not(:empty){margin:6px 0}
+.credit{font-size:calc(14px*var(--t,1));color:#64748b;margin:6px 0 0}
+</style></head><body><main>
+<div class="tabs" id="tabs"></div>
+<div id="view"><svg id="map" xmlns="http://www.w3.org/2000/svg"><image href="map.webp" width="1097" height="664.3"/><linearGradient id="haze" gradientUnits="userSpaceOnUse" x1="0" y1="190" x2="0" y2="340"><stop offset="0" stop-color="#e3eefa" stop-opacity="0"/><stop offset="1" stop-color="#e3eefa" stop-opacity=".5"/></linearGradient><linearGradient id="hazeCentral" gradientUnits="userSpaceOnUse" x1="0" y1="80" x2="0" y2="530"><stop offset="0" stop-color="#e3eefa" stop-opacity=".42"/><stop offset=".44" stop-color="#e3eefa" stop-opacity=".46"/><stop offset=".62" stop-color="#e3eefa" stop-opacity=".57"/><stop offset="1" stop-color="#e3eefa" stop-opacity=".57"/></linearGradient><rect id="fade" width="1097" height="664.3" fill="url(#haze)" pointer-events="none"/><polygon id="far" fill="#f1f6fc" opacity=".72" pointer-events="none" points="0,0 553,0 553,94 531,104 508,113 485,121 462,128 438,134 414,140 391,147 369,157 346,167 324,175 300,183 277,190 254,198 230,205 206,210 183,217 160,223 136,228 112,234 89,243 66,252 44,261 22,271 0,282"/><polygon id="farWest" fill="#f1f6fc" opacity=".72" pointer-events="none" points="613,0 613,91 659,98 704,107 748,117 791,134 834,150 878,163 923,173 967,166 1011,155 1056,143 1070,146 1097,156 1097,0"/><g id="hl"></g><g id="labels"></g></svg></div>
+<div class="key"><span id="legend">Bold runs are open, gray are closed</span><span id="hint">Tap the map to zoom in</span></div>
+<div id="none"></div>
+<div id="also"></div>
+<p class="credit">Trail map by <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" rel="noopener">49 Degrees North</a></p>
+</main>
+<script>
+// The home page's Text size setting enlarges the words here, never the map
+const textSize = () => document.documentElement.style.setProperty('--t', { large: 1.12, larger: 1.25 }[localStorage.getItem('textSize')] || 1);
+textSize(); addEventListener('storage', textSize);
+// Left to right, as the mountain is drawn. Each section is a rectangle on the one mountain picture: x, y, width, height
+// wide: drawn this many times the width of the screen, to be swiped sideways; open: the map's x at the left edge when it opens
+const SECTIONS = {
+  'SUNRISE BASIN': { title: 'Sunrise', box: [5, 114, 480, 271], wide: 2, open: 245 },
+  'CENTRAL BASIN': { title: 'Central', box: [345, 80, 475, 433], wide: 475 / 258, open: 432 },   // opens on Silver Ridge to Mahre's Gold; swipe for Portal's end or Easy Slide
+  'WEST BASIN':    { title: 'West',    box: [694, 101, 386, 302] },
+};
+// Their list's name → their map's name, where the two differ
+const ALIAS = { cherub:'cherhub', cysgladesupper:'uppercysglades', cysgladeslower:'lowercysglades', benandrusway:'benandrasway',
+  goldpanalley:'uppergoldpanalley', ridge:'huckleberryridge' };
+// One shape on the map, two entries in the list
+const SPLIT = { alpinesteel:'tinstar_', gunslinger:'gunslinger', tinstar:'tinstar', angelheart:'angelheart' };
+const OPEN_BLUE = '#0033e0';
+const key = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (t, c) => { const e = document.createElementNS(NS, t); if (c) e.setAttribute('class', c); return e; };
+const $ = id => document.getElementById(id);
+let shapes = {}, runs = [], current;
+// Trolley Car is listed under Sunrise but drawn beside Central, so when it opens it is named under the map instead
+const CROPPED = ['trolleycar'];
+
+// Keep the part of a line above (or below) where it crosses Beaver Slide; halfway if it never does
+function half(markup, upper) {
+  const tmp = el('g'); tmp.innerHTML = markup; $('hl').append(tmp);
+  const beaver = el('g'); beaver.innerHTML = shapes.beaverslide; $('hl').append(beaver);
+  const p = tmp.querySelector('path'), b = beaver.querySelector('path');
+  const L = p.getTotalLength(), BL = b.getTotalLength(), pts = [...Array(81)].map((_, i) => b.getPointAtLength(BL * i / 80));
+  let cut = 0, best = 1e9;
+  for (let i = 0; i <= 60; i++) { const q = p.getPointAtLength(L * i / 60); for (const r of pts) { const d = Math.hypot(q.x - r.x, q.y - r.y); if (d < best) { best = d; cut = L * i / 60; } } }
+  if (best > 6) cut = L / 2;
+  const startIsTop = p.getPointAtLength(0).y < p.getPointAtLength(L).y;
+  const [from, to] = startIsTop === upper ? [0, cut] : [cut, L];
+  let d = ''; for (let i = 0; i <= 30; i++) { const q = p.getPointAtLength(from + (to - from) * i / 30); d += (i ? 'L' : 'M') + q.x.toFixed(1) + ',' + q.y.toFixed(1); }
+  tmp.remove(); beaver.remove();
+  return `<path d="${d}"/>`;
+}
+function show(basin) {
+  current = basin; zoom(false);
+  $('map').setAttribute('viewBox', SECTIONS[basin].box.join(' '));
+  $('far').style.display = basin === 'SUNRISE BASIN' ? '' : 'none';   // the mountains behind Huckleberry Ridge, down to the dotted boundary line
+  $('farWest').style.display = basin === 'WEST BASIN' ? '' : 'none';   // and the ones behind Lost Dutchman and Quartzite Ridge
+  $('fade').setAttribute('fill', basin === 'CENTRAL BASIN' ? 'url(#hazeCentral)' : 'url(#haze)');   // Central is tall, so its trees need evening out from top to bottom
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.b === basin);
+  const list = runs.filter(r => r.basin === basin && r.status !== 'Closed');
+  $('none').textContent = list.length ? '' : 'No runs are open here right now.';
+  const off = list.filter(r => r.offMap);
+  $('also').textContent = off.length ? 'Also open: ' + off.map(r => r.name).join(', ') : '';
+  const sec = SECTIONS[basin]; $('view').scrollLeft = sec.wide ? (sec.open - sec.box[0]) / sec.box[2] * $('map').getBoundingClientRect().width : 0;
+}
+function zoom(inn, e) {
+  const v = $('view'), m = $('map'), r = m.getBoundingClientRect(), wide = SECTIONS[current].wide || 1;
+  const fx = e ? (e.clientX - r.left) / r.width : 0, fy = e ? (e.clientY - r.top) / r.height : 0;
+  v.style.height = inn ? v.clientHeight + 'px' : ''; m.style.width = 100 * wide * (inn ? (wide > 1 ? 2 : 2.5) : 1) + '%'; v.classList.toggle('in', inn);
+  if (e) { const n = m.getBoundingClientRect(); v.scrollLeft = fx * n.width - v.clientWidth / 2; v.scrollTop = fy * n.height - v.clientHeight / 2; }
+  $('hint').textContent = inn ? 'Drag to move, tap to zoom out' : wide > 1 ? 'Swipe sideways for more, tap to zoom in' : 'Tap the map to zoom in';
+}
+$('view').onclick = e => zoom(!$('view').classList.contains('in'), e);
+
+(async () => {
+  const [data, labels] = await Promise.all([fetch('shapes.json').then(r => r.json()), fetch('labels.svg').then(r => r.text())]);
+  for (const k in data.shapes) shapes[k === 'Tin_Star' ? 'tinstar_' : key(k)] = data.shapes[k].join('');
+  // No live status, no map: the home page keeps showing its own list
+  try { runs = (await fetch('https://49.todd-0ce.workers.dev?t=' + Date.now()).then(r => r.json())).runs || []; } catch {}
+  if (!runs.length) { $('view').remove(); document.querySelector('.key').remove(); $('none').textContent = 'Run status is not available right now.'; return; }
+  for (const r of runs) { r.groomed = /groom/i.test(r.status); r.status = r.groomed || /open/i.test(r.status) ? 'Open' : 'Closed'; }
+  const doc = new DOMParser().parseFromString(labels, 'image/svg+xml').documentElement;
+  $('labels').append(...[...doc.childNodes].map(n => document.importNode(n, true)));
+  const openLabels = new Set(), seen = new Set();   // seen: open runs whose name is on the map
+  for (const r of runs) {
+    if (r.status === 'Closed') continue;
+    const k = ALIAS[key(r.name)] || key(r.name); openLabels.add(k.replace(/(upper|lower)$/, '')).add(k);
+  }
+  // Fade the printed names of closed runs so the open ones stand out
+  for (const id of ['Most_difficult', 'More_difficult', 'Easy']) for (const g of $('labels').querySelector('#' + id).children) {
+    let k = key(g.id.replace(/_x27_/g, '').replace(/_x34_/g, '4').replace(/_\d_$/, ''));
+    k = { holeinthewater: 'holeinthewall', goldenpanalley: 'uppergoldpanalley', benandrusway: 'benandrasway' }[k] || k;
+    if (!openLabels.has(k)) g.classList.add('dim'); else g.classList.add('bold'), g.dataset.k = k, seen.add(k);
+  }
+  // Closed runs go gray (keeping their white outlines), so a closed blue or green run can't pass for an open one
+  for (const e of $('labels').querySelectorAll('.dim *')) {
+    const c = getComputedStyle(e), tint = v => { const m = v.match(/\d+/g); return m && Math.min(...m.slice(0, 3)) < 235; };
+    const f = tint(c.fill), k = tint(c.stroke);
+    if (f) e.style.fill = '#4b5563';
+    if (k) e.style.stroke = '#4b5563';
+  }
+  // Open runs go bold: thicker lines, and lettering thickened with its own color
+  for (const e of $('labels').querySelectorAll('.bold *')) {
+    const c = getComputedStyle(e), rgb = v => (v.match(/\d+/g) || []).slice(0, 3).map(Number);
+    const tint = v => v !== 'none' && rgb(v).length === 3 && Math.min(...rgb(v)) < 235;
+    if (!e.getBBox || e.tagName === 'g') continue;
+    const w = parseFloat(c.strokeWidth) || 0;
+    const blue = v => { const [R, G, B] = rgb(v); return tint(v) && B > 150 && B > G + 30 && G > R; };   // the map's pale blue is lost on the snow
+    if (blue(c.fill)) e.style.fill = OPEN_BLUE;
+    if (blue(c.stroke)) e.style.stroke = OPEN_BLUE;
+    if (tint(c.stroke)) e.style.strokeWidth = w * 2.2;
+    else if (c.stroke !== 'none') e.style.strokeWidth = w + 1.2;   // the white outline grows too
+    else if (tint(c.fill)) { e.style.stroke = c.fill; e.style.strokeWidth = .2; }
+  }
+  // These three runs' diamonds sit at the start of their names, not up by the top of the run: [center x, y], a little smaller to fit
+  const DIAMOND = { alpinesteel: [480.4, 288.4], gunslinger: [498.6, 292], tinstar: [510.6, 286.2] };
+  for (const g of $('labels').querySelectorAll('#Most_difficult > g')) {
+    const to = DIAMOND[key(g.id.replace(/_\d_$/, ''))]; if (!to) continue;
+    const d = [...g.children].filter(e => e.tagName === 'g' && e.querySelector('polygon')).pop(), b = d.getBBox(), k = .72;
+    d.prepend(d.lastElementChild);   // white edge behind the black, so the points stay sharp
+    d.setAttribute('transform', `translate(${to[0]} ${to[1]}) scale(${k}) translate(${-(b.x + b.width / 2)} ${-(b.y + b.height / 2)})`);
+  }
+  // A run listed as upper and lower whose two parts differ: an open part stays bold, a closed one goes gray
+  const state = n => { const x = runs.find(x => key(x.name) === n); return !x || x.status === 'Closed' ? 0 : x.groomed ? 2 : 1; };   // closed, open, groomed
+  for (const n in SPLIT) {
+    const up = state(n + 'upper'), low = state(n + 'lower');
+    if (up === low) continue;
+    const cutY = Math.max(...half(shapes[SPLIT[n]], true).match(/,[\d.]+/g).map(v => +v.slice(1)));
+    const g = [...$('labels').querySelectorAll('.bold')].find(e => key(e.id.replace(/_\d_$/, '')) === n);
+    if (!g) continue;
+    for (const e of [...g.querySelectorAll('path,line,polyline')]) {
+      const c = getComputedStyle(e);
+      if (c.fill !== 'none' || c.stroke === 'none' || Math.min(...c.stroke.match(/\d+/g).slice(0, 3)) > 235) continue;
+      const L = e.getTotalLength(), part = { true: '', false: '' };
+      for (let i = 0, was; i <= 200; i++) { const q = e.getPointAtLength(L * i / 200), top = q.y <= cutY; part[top] += (top === was ? 'L' : 'M') + q.x.toFixed(2) + ',' + q.y.toFixed(2); was = top; }
+      for (const top of [true, false]) {
+        if (!part[top]) continue;
+        const isOpen = top ? up : low, q = el('path');
+        q.setAttribute('d', part[top]);
+        q.setAttribute('style', `fill:none;stroke:${isOpen ? c.stroke : '#4b5563'};stroke-width:${isOpen ? c.strokeWidth : parseFloat(c.strokeWidth) / 2.2};opacity:${isOpen ? 1 : .55}`);
+        if (isOpen === 1) q.dataset.plain = '';
+        e.before(q);
+      }
+      e.remove();
+    }
+  }
+  // Groomed runs get a wider line, with a white stripe down the middle like corduroy
+  const groomed = new Set(runs.filter(r => r.groomed).map(r => { const k = ALIAS[key(r.name)] || key(r.name); return SPLIT[k.replace(/(upper|lower)$/, '')] ? k.replace(/(upper|lower)$/, '') : k; }));
+  const isLine = c => c.fill === 'none' && c.stroke !== 'none' && c.opacity === '1' && Math.min(...c.stroke.match(/\d+/g).slice(0, 3)) <= 235;
+  const stripes = [];
+  for (const g of $('labels').querySelectorAll('.bold')) {
+    if (!groomed.has(g.dataset.k)) continue;
+    for (const e of g.querySelectorAll('path,line,polyline')) {
+      const c = getComputedStyle(e); if (!isLine(c) || 'plain' in e.dataset) continue;
+      const w = parseFloat(c.strokeWidth) * 1.35, q = e.cloneNode();
+      e.style.strokeWidth = w; stripes.push([e, q, w * .34]);
+    }
+  }
+  if (stripes.length) $('legend').textContent = 'Bold is open, striped is groomed, gray is closed';
+  // A white edge under every open line
+  const edge = el('g'); $('labels').before(edge);
+  for (const e of $('labels').querySelectorAll('.bold path,.bold line,.bold polyline')) {
+    const c = getComputedStyle(e);
+    if (c.fill !== 'none' || c.stroke === 'none' || c.opacity !== '1' || Math.min(...c.stroke.match(/\d+/g).slice(0, 3)) > 235) continue;
+    const q = e.cloneNode(); q.removeAttribute('id'); q.removeAttribute('class');
+    q.setAttribute('style', `fill:none;stroke:#fff;stroke-linecap:round;stroke-width:${parseFloat(c.strokeWidth) + 2.4}`); edge.append(q);
+  }
+  for (const [e, q, w] of stripes) { q.removeAttribute('id'); q.style.stroke = '#fff'; q.style.strokeWidth = w; e.after(q); }
+  for (const r of runs) {
+    const k = ALIAS[key(r.name)] || key(r.name);
+    r.offMap = CROPPED.includes(k) || !(seen.has(k) || seen.has(k.replace(/(upper|lower)$/, '')));
+  }
+  const count = b => runs.filter(r => r.basin === b && r.status !== 'Closed').length;
+  for (const b in SECTIONS) { const t = document.createElement('button'); t.dataset.b = b; t.append(SECTIONS[b].title); const s = document.createElement('small'); s.textContent = count(b) + ' open'; t.append(s); t.onclick = () => show(b); $('tabs').append(t); }
+  show(Object.keys(SECTIONS).sort((a, b) => count(b) - count(a))[0]);
+  // Tell the home page the map is ready, and how tall it is
+  if (parent !== window) {
+    const tell = () => parent.postMessage({ trailMapHeight: Math.ceil(document.querySelector('main').getBoundingClientRect().height) }, location.origin);
+    new ResizeObserver(tell).observe(document.querySelector('main')); tell();
+  }
+})();
+</script></body></html>
