@@ -1908,6 +1908,11 @@ function applySettings() {
 const savedConditions = localStorage.getItem('showConditions');
 const savedForecast = localStorage.getItem('showForecast');
 const savedWeather = localStorage.getItem('showWeather');
+// The trail map arrived Dec 20, 2026: Lifts & Runs comes on once for everybody, even if they had it off. After that their own choice is kept.
+if (!localStorage.getItem('trailMapTurnedOn')) {
+  localStorage.removeItem('showGrooming');
+  localStorage.setItem('trailMapTurnedOn', '1');
+}
 const savedGrooming = localStorage.getItem('showGrooming');
 const savedCurrentWeather = localStorage.getItem('showCurrentWeather');
 const savedAlerts = localStorage.getItem('showAlerts');
