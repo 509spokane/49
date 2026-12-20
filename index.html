@@ -331,6 +331,8 @@ body {
   letter-spacing: normal;
 }
 /* Large section titles with the "As of ..." stamp stacked right-aligned below. */
+/* Holding a heading: no lifted link preview on iPhone (it cut a lopsided shape round the two sizes of type) and no selecting. A tap still opens the source. */
+a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
 .sec-hdr {
   display: block;
   font-weight: 700;
@@ -1470,7 +1472,7 @@ function loadTrailMap() {
   let drawn = false;
   list.style.display = 'none';
   const f = document.createElement('iframe');
-  f.title = 'Trail map of open runs'; f.loading = 'lazy'; f.src = 'trail-map/index.html?v=4';
+  f.title = 'Trail map of open runs'; f.loading = 'lazy'; f.src = 'trail-map/index.html?v=5';
   f.style.cssText = 'display:block;width:100%;max-width:560px;height:1px;border:0;';
   // iPhone Safari draws what's inside a frame too wide when the page is enlarged by Text size, so the
   // enlarging is undone here and the map page enlarges its own words instead.
