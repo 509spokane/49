@@ -1461,11 +1461,14 @@ function renderRuns(runs) {
   return true;
 }
 
-// The trail map (trail-map/index.html) takes the place of the list of runs once it has drawn itself.
-// If it can't load or has no live status, the list stays.
+// The trail map (trail-map/index.html) takes the place of the list of runs. The list shows only if the map
+// can't load or has no live status, which is taken to be so when it hasn't drawn itself 8 seconds after opening.
 function loadTrailMap() {
   const box = document.getElementById('trailMap');
   if (!box || box.firstChild) return;
+  const list = document.getElementById('runsGrid');
+  let drawn = false;
+  list.style.display = 'none';
   const f = document.createElement('iframe');
   f.title = 'Trail map of open runs'; f.loading = 'lazy'; f.src = 'trail-map/index.html?v=3';
   f.style.cssText = 'display:block;width:100%;max-width:560px;height:1px;border:0;';
@@ -1477,8 +1480,9 @@ function loadTrailMap() {
   window.addEventListener('message', e => {
     if (e.origin !== location.origin || e.source !== f.contentWindow || !(e.data && e.data.trailMapHeight)) return;
     f.style.height = e.data.trailMapHeight + 'px';
-    document.getElementById('runsGrid').style.display = 'none';
+    drawn = true; list.style.display = 'none';
   });
+  f.addEventListener('load', () => setTimeout(() => { if (!drawn) list.style.display = ''; }, 8000));
   box.append(f);
 }
 
