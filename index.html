@@ -1317,6 +1317,7 @@ async function loadForecast() {
     const grid = document.getElementById('forecastGrid');
     grid.innerHTML = '';
     let cumMin = 0, cumMax = 0, hasAnyTotal = false;
+    let firstSnowDay = null; // a total starts on the first day with snow shown
     const tempHidden = localStorage.getItem('showWeather') !== 'false' ? '' : ' hidden';
 
     // Hide snow amounts under 1" (treat as 0, don't display)
@@ -1358,6 +1359,11 @@ async function loadForecast() {
       const daySnow = filterSnow(daySnowRaw);
       const nightSnow = filterSnow(nightSnowRaw);
 
+      // Totals start on the first day with snow shown, so they add up only what the table shows
+      const hasDaySnow = daySnow || nightSnow;
+      if (hasDaySnow && !firstSnowDay) firstSnowDay = day || night;
+      if (!firstSnowDay) { cumMin = 0; cumMax = 0; }
+
       // Always accumulate so tonight feeds into next-day totals; hide total for Today
       const dayRange = parseRange(daySnowRaw);
       cumMin += dayRange.min; cumMax += dayRange.max;
@@ -1367,13 +1373,14 @@ async function loadForecast() {
       cumMin += nightRange.min; cumMax += nightRange.max;
       const afterNight = nightSnowRaw ? formatCumulative(cumMin, cumMax) : '';
 
-      const hasDaySnow = daySnow || nightSnow;
       const totalVal = isToday ? '' : (hasDaySnow ? (afterNight || afterDay) : '');
       if (totalVal) hasAnyTotal = true;
 
       const headerName = isToday ? 'Today' : weekdayFor(day);
-      // The days a total adds up, by name: SUN-MON TOTAL, SUN-TUE TOTAL...
-      const totalLabel = `${weekdayFor(cardDefs[0].day || cardDefs[0].night)}\u2013${weekdayFor(day || night)}<br>TOTAL`.toUpperCase().replace('<BR>', '<br>');
+      // The days a total adds up, by name: WED TOTAL, WED-THU TOTAL...
+      const fromName = weekdayFor(firstSnowDay || cardDefs[0].day || cardDefs[0].night);
+      const toName = weekdayFor(day || night);
+      const totalLabel = `${fromName === toName ? fromName : fromName + '\u2013' + toName}<br>TOTAL`.toUpperCase().replace('<BR>', '<br>');
       const warm = day && day.temperature != null && day.temperature === maxHigh ? ' warm' : '';
       const cold = night && night.temperature != null && night.temperature === minLow ? ' cold' : '';
       const snowCell = (val, snowForGif) =>
