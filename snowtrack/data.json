@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-21T13:41-08:00",
+ "generated": "2026-12-21T19:21-08:00",
  "firstSnapshot": "2026-09-30",
  "snapshotCount": 59,
- "reportCount": 41,
+ "reportCount": 42,
  "obsSources": {
   "resort": 24,
   "openmeteo": 70,
