@@ -78,48 +78,6 @@
     "quarantined_at": "2026-12-10T00:00:58Z"
   },
   {
-    "date": "2026-12-13",
-    "cam": "sunrise",
-    "time": "15-11",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-13T15:11:47Z"
-  },
-  {
-    "date": "2026-12-13",
-    "cam": "sunrise",
-    "time": "15-21",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-13T15:21:16Z"
-  },
-  {
-    "date": "2026-12-13",
-    "cam": "sunrise",
-    "time": "15-31",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-13T15:31:26Z"
-  },
-  {
-    "date": "2026-12-13",
-    "cam": "sunrise",
-    "time": "15-41",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-13T15:41:18Z"
-  },
-  {
-    "date": "2026-12-13",
-    "cam": "sunrise",
-    "time": "15-51",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-13T15:51:24Z"
-  },
-  {
-    "date": "2026-12-13",
-    "cam": "sunrise",
-    "time": "16-21",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-13T16:21:17Z"
-  },
-  {
     "date": "2026-12-14",
     "cam": "sunrise",
     "time": "15-11",
