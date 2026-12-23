@@ -377,19 +377,21 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .fc-col > .fc-sd { background: #fffef5; }
 .fc-col > .fc-lo { background: #f1f5f9; color: #334155; font-weight: 600; border-top: none; }
 .fc-col > .fc-sn { background: #f8fafc; }
-.fc-col > .fc-tot { height: 74px; flex-direction: column; justify-content: flex-start; gap: 1px; background: #dde4ed; color: #1e293b; font-weight: 700; font-size: 13px; }
+.fc-col > .fc-tot { height: 60px; flex-direction: column; justify-content: flex-start; gap: 1px; background: #dde4ed; color: #1e293b; font-weight: 700; font-size: 13px; }
+.fc-col > .fc-daily { background: #dde4ed; color: #1e293b; font-weight: 700; border-top: none; }
 .fc-col > :last-child { border-radius: 0 0 6px 6px; }
+/* Settings: Daily Snow Totals, Multi-day Snow Totals */
+.no-daily .fc-daily, .no-daily [data-band="daily"], .no-multi .fc-tot { display: none !important; }
+.no-multi .fc-col > .fc-daily, .no-multi.no-daily .fc-col > .fc-sn { border-radius: 0 0 6px 6px; }
 .fc-col > .fc-hi.warm { background: #fefacd; }
 .fc-col > .fc-lo.cold { background: #dbeafe; }
 .fc-tot-label { align-self: stretch; box-sizing: border-box; margin-bottom: 3px; padding: 3px 0; background: #cbd5e1; color: #111; font-size: 10px; font-weight: 700; line-height: 1.2; letter-spacing: 0; }
 /* A day with no total keeps the bar: its text is invisible, so the bar matches the others' height */
 .fc-tot-label.blank { color: transparent; user-select: none; }
 /* When a cell's text is wider than its cell (bigger Text size, narrow phone), fitForecastCells
-   stacks Snow under each amount; tight also shrinks the text. */
+   stacks the snow icon under each amount; tight also shrinks the text. */
 .forecast-grid.measuring .mb-wrap { display: none; }
-.forecast-grid.stacked .fc-col > .fc-sd, .forecast-grid.stacked .fc-col > .fc-sn { height: 44px; flex-direction: column; line-height: 1.1; }
-.forecast-grid.stacked .fc-col > .fc-tot { height: 76px; line-height: 1.1; }
-.forecast-grid.stacked .fc-sp { display: none; }
+.forecast-grid.stacked .fc-col > .fc-sd, .forecast-grid.stacked .fc-col > .fc-sn, .forecast-grid.stacked .fc-col > .fc-daily { height: 44px; flex-direction: column; line-height: 1.1; }
 .forecast-grid.tight .fc-col { font-size: 13px; }
 .forecast-grid.tight .fc-col .snow-label, .forecast-grid.tight .fc-tot-label { font-size: 9px; }
 /* Band words span from the right edge of the first day to the left edge of the last */
@@ -400,8 +402,12 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .z0::after { content: ''; position: absolute; left: 50%; top: 52%; width: 0.09em; height: 0.78em; background: currentColor; transform: translate(-50%, -50%) rotate(32deg); border-radius: 1px; }
 .weather-temp.hidden { display: none; }
 .snow-label { font-size: 13px; font-weight: 500; color: #64748b; }
+.snow-icon { flex: none; width: 13px; height: 13px; margin-left: 3px; fill: none; stroke: #2563eb; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fc-tot-val { display: flex; align-items: center; }
 .mb-wrap { position: relative; display: inline-block; width: 0; overflow: visible; }
 .mb-gif { position: absolute; top: -14px; left: 2px; width: 32px; height: 32px; object-fit: contain; z-index: 10; }
+.mb-slot.in-cell .mb-wrap { width: auto; margin-left: 2px; }
+.mb-slot.in-cell .mb-gif { position: static; display: block; width: 22px !important; height: 26px !important; }
 .fc-col > .fc-lo.has-cold-gif { padding-right: 4px; }
 .cold-gif { flex: 0 1 44px; width: 44px; min-width: 0; height: 32px; object-fit: contain; object-position: right bottom; align-self: flex-end; margin-right: 2px; }
 .forecast-grid.measuring .cold-gif { display: none; }
@@ -884,7 +890,21 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   <div id="srow-forecastTemps" class="settings-row" style="order:3;padding-left:16px;">
     <label for="toggleWeather">Temps in Forecast</label>
     <label class="toggle-switch">
-      <input type="checkbox" id="toggleWeather" checked>
+      <input type="checkbox" id="toggleWeather">
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div id="srow-forecastDaily" class="settings-row" style="order:3;padding-left:16px;">
+    <label for="toggleDailyTotals">Daily Snow Totals</label>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleDailyTotals" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div id="srow-forecastMulti" class="settings-row" style="order:3;padding-left:16px;">
+    <label for="toggleMultiTotals">Multi-day Snow Totals</label>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleMultiTotals" checked>
       <span class="toggle-slider"></span>
     </label>
   </div>
@@ -983,6 +1003,30 @@ function fitForecastCells(grid) {
   if (!overflowing()) return;
   grid.classList.add('stacked');
   if (overflowing()) grid.classList.add('tight');
+}
+
+// The GIF goes on the biggest snow amount showing; a tie goes to the multi-day total, then the daily one, then the later day
+let snowGifHtml = '';
+function placeSnowGif(grid) {
+  let best = null;
+  grid.querySelectorAll('.mb-slot').forEach(el => {
+    el.innerHTML = '';
+    el.classList.remove('in-cell');
+    if (el.previousElementSibling) el.previousElementSibling.style.display = '';
+    const multi = !!el.closest('.fc-tot'), daily = !!el.closest('.fc-daily');
+    if ((multi && grid.classList.contains('no-multi')) || (daily && grid.classList.contains('no-daily'))) return;
+    const v = parseFloat(el.dataset.max), rank = multi ? 2 : daily ? 1 : 0;
+    if (!best || v > best.v || (v === best.v && rank >= best.rank)) best = { el, v, rank };
+  });
+  if (!best) return;
+  best.el.innerHTML = snowGifHtml;
+  // It normally hangs over the next day. If that day has a number there, it takes the snowflake's place instead.
+  const cell = best.el.closest('.fc-col > div'), next = best.el.closest('.fc-col').nextElementSibling;
+  const beside = next && next.querySelector('.' + cell.classList[0]);
+  if (beside && beside.querySelector('.snow-icon')) {
+    best.el.classList.add('in-cell');
+    best.el.previousElementSibling.style.display = 'none';
+  }
 }
 
 function placeForecastBands() {
@@ -1303,7 +1347,7 @@ async function loadForecast() {
     const _g = randomSnowGif();
     const mbGif = `<span class="mb-wrap"><img class="mb-gif" src="${_g.src}" style="width:${_g.size}px;height:${_g.size}px;" alt=""/></span>`;
     // Every cell that earns the GIF gets an empty slot; after the table is drawn only the
-    // biggest one gets it (a tie goes to a total), so the table never shows more than one.
+    // biggest one showing gets it (a tie goes to a total), so the table never shows more than one.
     const gifSlot = f => needsMindBlown(f) ? `<span class="mb-slot" data-max="${parseRange(f).max}"></span>` : '';
 
     const noaaUpdated = document.getElementById('noaaUpdated');
@@ -1318,7 +1362,7 @@ async function loadForecast() {
     grid.innerHTML = '';
     let cumMin = 0, cumMax = 0, hasAnyTotal = false;
     let firstSnowDay = null; // a total starts on the first day with snow shown
-    const tempHidden = localStorage.getItem('showWeather') !== 'false' ? '' : ' hidden';
+    const tempHidden = localStorage.getItem('showWeather') === 'true' ? '' : ' hidden';
 
     // Hide snow amounts under 1" (treat as 0, don't display)
     function filterSnow(s) {
@@ -1326,7 +1370,7 @@ async function loadForecast() {
       return parseRange(s).max < 1 ? '' : s;
     }
 
-    const faintZero = '<span style="color:#94a3b8;font-weight:400">0</span>';
+    const snowIcon = '<svg class="snow-icon" viewBox="0 0 24 24" role="img" aria-label="snow"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 3.5l3 3 3-3M9 20.5l3-3 3 3M2.8 11l4.1-1.1L5.8 5.8M21.2 13l-4.1 1.1 1.1 4.1M21.2 11l-4.1-1.1 1.1-4.1M2.8 13l4.1 1.1-1.1 4.1"/></svg>';
 
     // If first period is nighttime we're past today's daytime
     const isEvening = periods.length > 0 && periods[0].isDaytime === false;
@@ -1376,6 +1420,10 @@ async function loadForecast() {
       const totalVal = isToday ? '' : (hasDaySnow ? (afterNight || afterDay) : '');
       if (totalVal) hasAnyTotal = true;
 
+      // Both halves of the day added up; with snow in only one half, that half's own words
+      const dailyVal = daySnow && nightSnow
+        ? formatCumulative(dayRange.min + nightRange.min, dayRange.max + nightRange.max) : (daySnow || nightSnow);
+
       const headerName = isToday ? 'Today' : weekdayFor(day);
       // The days a total adds up, by name: WED TOTAL, WED-THU TOTAL...
       const fromName = weekdayFor(firstSnowDay || cardDefs[0].day || cardDefs[0].night);
@@ -1383,8 +1431,8 @@ async function loadForecast() {
       const totalLabel = `${fromName === toName ? fromName : fromName + '\u2013' + toName}<br>TOTAL`.toUpperCase().replace('<BR>', '<br>');
       const warm = day && day.temperature != null && day.temperature === maxHigh ? ' warm' : '';
       const cold = night && night.temperature != null && night.temperature === minLow ? ' cold' : '';
-      const snowCell = (val, snowForGif) =>
-        `${val}<span class="fc-sp">&nbsp;</span><span class="snow-label">Snow</span>${gifSlot(snowForGif)}`;
+      const snowCell = val =>
+        val ? `${val}${snowIcon}${gifSlot(val)}` : '';
 
       const card = document.createElement('div');
       card.className = 'fc-col';
@@ -1394,24 +1442,20 @@ async function loadForecast() {
         <div class="fc-h">${headerName}</div>
         <div class="fc-band" data-band="day"></div>
         <div class="fc-hi weather-temp${tempHidden}${warm}">${day && day.temperature != null ? `${day.temperature}°` : '&nbsp;'}</div>
-        <div class="fc-sd">${isToday && !day ? '&nbsp;' : snowCell(daySnow || faintZero, daySnow)}</div>
+        <div class="fc-sd">${isToday && !day ? '&nbsp;' : snowCell(daySnow)}</div>
         <div class="fc-band" data-band="night"></div>
         <div class="fc-lo weather-temp${tempHidden}${cold}${cardIndex === coldIndex ? ' has-cold-gif' : ''}">${coldGif(cardIndex)}${night && night.temperature != null ? `${night.temperature}°` : '&nbsp;'}</div>
-        <div class="fc-sn">${snowCell(nightSnow || faintZero, nightSnow)}</div>
-        ${SHOW_TOTALS ? `<div class="fc-tot">${totalVal ? `<span class="fc-tot-label">${totalLabel}</span><span>${totalVal}${gifSlot(totalVal)}</span><span class="snow-label">Snow</span>` : `<span class="fc-tot-label blank" aria-hidden="true">${totalLabel}</span>`}</div>` : ''}`;
+        <div class="fc-sn">${snowCell(nightSnow)}</div>
+        <div class="fc-band" data-band="daily"></div>
+        <div class="fc-daily">${snowCell(dailyVal)}</div>
+        ${SHOW_TOTALS ? `<div class="fc-tot">${totalVal ? `<span class="fc-tot-label">${totalLabel}</span><span class="fc-tot-val">${totalVal}${snowIcon}${gifSlot(totalVal)}</span>` : `<span class="fc-tot-label blank" aria-hidden="true">${totalLabel}</span>`}</div>` : ''}`;
       grid.appendChild(card);
     });
 
     if (SHOW_TOTALS && !hasAnyTotal) grid.querySelectorAll('.fc-tot').forEach(el => el.remove());
-    {
-      let best = null;
-      grid.querySelectorAll('.mb-slot').forEach(el => {
-        const v = parseFloat(el.dataset.max), isTot = !!el.closest('.fc-tot');
-        if (!best || v > best.v || (v === best.v && isTot && !best.isTot)) best = { el, v, isTot };
-      });
-      if (best) best.el.outerHTML = mbGif;
-      grid.querySelectorAll('.mb-slot').forEach(el => el.remove());
-    }
+    if (!grid.querySelector('.fc-daily .snow-icon')) grid.querySelectorAll('.fc-daily, .fc-band[data-band="daily"]').forEach(el => el.remove());
+    snowGifHtml = mbGif;
+    placeSnowGif(grid);
 
     const spread = w => [...w].map(c => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('');
     const tempsOn = !tempHidden;
@@ -1421,7 +1465,7 @@ async function loadForecast() {
     ].map(([band, withTemp, noTemp]) =>
       `<div class="fc-band-label weather-temp${tempHidden}" data-band="${band}">${spread(withTemp)}</div>` +
       `<div class="fc-band-label no-temp-only${tempsOn ? ' hidden' : ''}" data-band="${band}">${spread(noTemp)}</div>`
-    ).join(''));
+    ).join('') + (grid.querySelector('.fc-daily') ? `<div class="fc-band-label" data-band="daily">${spread('DAILY TOTAL')}</div>` : ''));
     slashZeros(grid);
     placeForecastBands();
   } catch(e) {
@@ -1910,6 +1954,13 @@ function applySettings() {
   document.querySelectorAll('.no-temp-only').forEach(el => {
     el.classList.toggle('hidden', showWeather);
   });
+  const showDaily = document.getElementById('toggleDailyTotals').checked;
+  const showMulti = document.getElementById('toggleMultiTotals').checked;
+  forecastGridEl.classList.toggle('no-daily', !showDaily);
+  forecastGridEl.classList.toggle('no-multi', !showMulti);
+  localStorage.setItem('showDailyTotals', showDaily);
+  localStorage.setItem('showMultiTotals', showMulti);
+  placeSnowGif(forecastGridEl);
   placeForecastBands();
   localStorage.setItem('showConditions', showConditions);
   localStorage.setItem('showForecast', showForecast);
@@ -1925,6 +1976,11 @@ function applySettings() {
 // Load saved prefs
 const savedConditions = localStorage.getItem('showConditions');
 const savedForecast = localStorage.getItem('showForecast');
+// Temps in the forecast went off by default Dec 23, 2026. The page had saved "on" for everybody, chosen or not, so it is cleared once. After that their own choice is kept.
+if (!localStorage.getItem('tempsDefaultOff')) {
+  localStorage.removeItem('showWeather');
+  localStorage.setItem('tempsDefaultOff', '1');
+}
 const savedWeather = localStorage.getItem('showWeather');
 // The trail map arrived Dec 20, 2026: Lifts & Runs comes on once for everybody, even if they had it off. After that their own choice is kept.
 if (!localStorage.getItem('trailMapTurnedOn')) {
@@ -1938,7 +1994,9 @@ const savedFacebook = localStorage.getItem('showFacebook');
 const savedWebcams = localStorage.getItem('showWebcams');
 if (savedConditions !== null) document.getElementById('toggleConditions').checked = savedConditions === 'true';
 if (savedForecast !== null) document.getElementById('toggleForecast').checked = savedForecast === 'true';
-if (savedWeather !== null) document.getElementById('toggleWeather').checked = savedWeather !== 'false';
+if (savedWeather !== null) document.getElementById('toggleWeather').checked = savedWeather === 'true';
+document.getElementById('toggleDailyTotals').checked = localStorage.getItem('showDailyTotals') !== 'false';
+document.getElementById('toggleMultiTotals').checked = localStorage.getItem('showMultiTotals') !== 'false';
 if (savedGrooming !== null) document.getElementById('toggleGrooming').checked = savedGrooming === 'true';
 if (savedCurrentWeather !== null) document.getElementById('toggleCurrentWeather').checked = savedCurrentWeather === 'true';
 if (savedAlerts !== null) document.getElementById('toggleAlerts').checked = savedAlerts !== 'false';
@@ -1990,6 +2048,8 @@ applySettings();
 document.getElementById('toggleConditions').addEventListener('change', applySettings);
 document.getElementById('toggleForecast').addEventListener('change', applySettings);
 document.getElementById('toggleWeather').addEventListener('change', applySettings);
+document.getElementById('toggleDailyTotals').addEventListener('change', applySettings);
+document.getElementById('toggleMultiTotals').addEventListener('change', applySettings);
 document.getElementById('toggleGrooming').addEventListener('change', applySettings);
 document.getElementById('toggleCurrentWeather').addEventListener('change', applySettings);
 document.getElementById('toggleAlerts').addEventListener('change', applySettings);
@@ -2887,7 +2947,7 @@ function applyOrder() {
     if (el) el.style.order = order;
     const row = document.getElementById(s.settingRowId);
     if (row) row.style.order = order;
-    if (s.key === 'forecast') document.getElementById('srow-forecastTemps').style.order = order;
+    if (s.key === 'forecast') ['Temps', 'Daily', 'Multi'].forEach(k => { document.getElementById('srow-forecast' + k).style.order = order; });
   });
 }
 function saveOrder() {
