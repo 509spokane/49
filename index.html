@@ -374,6 +374,9 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .fc-col > div { height: 30px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-top: 1px solid rgba(0,0,0,0.05); white-space: nowrap; }
 /* The white line keeps the day names apart from the dark blue header right under them */
 .fc-col > .fc-h { border-top: none; border-bottom: 2px solid #fff; background: #3459a8; color: #fff; font-weight: 700; border-radius: 6px 6px 0 0; }
+/* A white snowflake under the name of each day with snow; every header grows with it so the rows stay lined up */
+.snow-days .fc-col > .fc-h { height: 48px; flex-direction: column; justify-content: flex-start; gap: 3px; padding-top: 5px; line-height: 1.2; }
+.fc-h .snow-icon { width: 16px; height: 16px; margin: 0; stroke: #fff; }
 .fc-col > .fc-band { height: 20px; border-top: none; }
 /* Header shades, lightest to darkest: temperatures, snow, daily total, multi-day total */
 .fc-col > .fc-band, .fc-band-label { background: #b3c8ee; }
@@ -1525,7 +1528,7 @@ async function loadForecast() {
         <div class="fc-lo${cold}${cardIndex === coldIndex ? ' has-cold-gif' : ''}">${coldGif(cardIndex)}${night && night.temperature != null ? `${night.temperature}°` : '&nbsp;'}</div>`;
       weatherGrid.appendChild(wxCard);
       card.innerHTML = `
-        <div class="fc-h">${headerName}</div>
+        <div class="fc-h">${headerName}${hasDaySnow ? snowIcon : ''}</div>
         <div class="fc-band" data-band="daysnow"></div>
         <div class="fc-sd">${isToday && !day ? '&nbsp;' : snowCell(daySnow)}</div>
         <div class="fc-band" data-band="nightsnow"></div>
@@ -1538,6 +1541,7 @@ async function loadForecast() {
 
     if (SHOW_TOTALS && !hasAnyTotal) grid.querySelectorAll('.fc-tot, .fc-band[data-band="multi"]').forEach(el => el.remove());
     if (!grid.querySelector('.fc-daily .snow-icon')) grid.querySelectorAll('.fc-daily, .fc-band[data-band="daily"]').forEach(el => el.remove());
+    grid.classList.toggle('snow-days', !!grid.querySelector('.fc-h .snow-icon'));
     snowGifHtml = mbGif;
     placeSnowGif(grid);
 
