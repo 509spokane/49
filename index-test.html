@@ -419,9 +419,12 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .snow-icon { flex: none; width: 13px; height: 13px; margin-left: 3px; fill: none; stroke: #2563eb; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fc-tot-val { display: flex; align-items: center; }
 .mb-wrap { position: relative; display: inline-block; width: 0; overflow: visible; }
-.mb-gif { position: absolute; top: -14px; left: 2px; width: 32px; height: 32px; object-fit: contain; z-index: 10; }
+.mb-gif { position: absolute; top: -30px; left: 2px; width: 44px; height: 44px; object-fit: contain; z-index: 10; }
 .mb-slot.in-cell .mb-wrap { width: auto; margin-left: 2px; }
 .mb-slot.in-cell .mb-gif { position: static; display: block; width: 22px !important; height: 26px !important; }
+.fc-col > .gif-left { position: relative; }
+.gif-left .mb-wrap { position: static; }
+.gif-left .mb-gif { top: auto; bottom: 0; left: auto; right: calc(100% - 4px); }
 .fc-col > .fc-lo.has-cold-gif { padding-right: 4px; }
 .cold-gif { flex: 0 1 44px; width: 44px; min-width: 0; height: 32px; object-fit: contain; object-position: right bottom; align-self: flex-end; margin-right: 2px; }
 .forecast-grid.measuring .cold-gif { display: none; }
@@ -991,7 +994,7 @@ const statsOverlay = document.getElementById('statsOverlay');
 // Shown beside the lowest overnight low when it is under COLD_GIF_UNDER_F; add more files and one is picked at random
 const _coldGifs = ['frozen.gif'];
 const COLD_GIF_UNDER_F = 20;
-const _snowGifs = ['angel.gif','dog.gif','mind_blown.gif','peanuts.gif','shocked.jpg'];
+const _snowGifs = ['angel.gif','dog.gif','mind_blown.gif','peanuts.gif','shocked.jpg','griswold.gif','gervais.gif','carlton.gif','elf.gif','farley.gif','jonah_hill.gif','kip.gif','old_school.gif','wedding_crashers.gif','turk.gif'];
 const TEXT_ZOOM = { normal: 1, large: 1.12, larger: 1.25 };
 const textSizeSelect = document.getElementById('textSizeSelect');
 textSizeSelect.value = TEXT_ZOOM[localStorage.getItem('textSize')] ? localStorage.getItem('textSize') : 'normal';
@@ -1039,6 +1042,7 @@ function placeSnowGif(grid) {
   grid.querySelectorAll('.mb-slot').forEach(el => {
     el.innerHTML = '';
     el.classList.remove('in-cell');
+    el.closest('.fc-col > div').classList.remove('gif-left');
     if (el.previousElementSibling) el.previousElementSibling.style.display = '';
     const multi = !!el.closest('.fc-tot'), daily = !!el.closest('.fc-daily');
     if ((multi && grid.classList.contains('no-multi')) || (daily && grid.classList.contains('no-daily'))) return;
@@ -1048,9 +1052,15 @@ function placeSnowGif(grid) {
   if (!best) return;
   best.el.innerHTML = snowGifHtml;
   // It normally hangs over the next day. If that day has a number there, it takes the snowflake's place instead.
-  const cell = best.el.closest('.fc-col > div'), next = best.el.closest('.fc-col').nextElementSibling;
+  const cell = best.el.closest('.fc-col > div'), after = best.el.closest('.fc-col').nextElementSibling;
+  const next = after && after.classList.contains('fc-col') ? after : null;
   const beside = next && next.querySelector('.' + cell.classList[0]);
-  if (beside && beside.querySelector('.snow-icon')) {
+  // The last day has no next day, so it hangs over the day before instead, if that one is empty.
+  const before = !next && best.el.closest('.fc-col').previousElementSibling;
+  const left = before && before.querySelector('.' + cell.classList[0]);
+  if (left && !left.querySelector('.snow-icon')) {
+    cell.classList.add('gif-left');
+  } else if (!next || (beside && beside.querySelector('.snow-icon'))) {
     best.el.classList.add('in-cell');
     best.el.previousElementSibling.style.display = 'none';
   }
@@ -1080,8 +1090,7 @@ window.addEventListener('resize', placeForecastBands);
 
 function randomSnowGif() {
   const name = _snowGifs[Math.floor(Math.random() * _snowGifs.length)];
-  const size = { 'peanuts.gif': 56, 'shocked.jpg': 48 }[name] || 32;
-  return { src: 'snow_gifs/' + name, size };
+  return { src: 'snow_gifs/' + name, size: 44 };
 }
 
 function sameDay(a, b) {
