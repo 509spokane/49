@@ -414,8 +414,11 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 /* DM Sans has no slashed-zero glyph, so draw the slash over the 0 */
 .z0 { position: relative; display: inline-block; }
 .z0::after { content: ''; position: absolute; left: 50%; top: 52%; width: 0.09em; height: 0.78em; background: currentColor; transform: translate(-50%, -50%) rotate(32deg); border-radius: 1px; }
-.stats-row.stat-values > div { white-space: nowrap; }
+.stats-row.stat-values > div { white-space: nowrap; min-width: 0; }
+.text-big .stats-row.stat-values > div { padding-left: 1px; padding-right: 1px; }
 .text-big .stat-labels .mb-gif { width: 30px !important; height: 30px !important; top: -20px; }
+.turkey-72 { width: 31px; height: 38px; object-fit: contain; margin: -12px 0 -5px 2px; vertical-align: middle; position: relative; top: -1px; filter: brightness(1.45); }
+.text-big .turkey-72 { width: 25px; height: 31px; margin: -5px 0 -5px 1px; }
 .stat-values .snow-icon { width: 16px; height: 16px; vertical-align: -1px; }
 .snow-label { font-size: 13px; font-weight: 500; color: #64748b; }
 .snow-icon { flex: none; width: 13px; height: 13px; margin-left: 3px; fill: none; stroke: #2563eb; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1176,6 +1179,11 @@ async function loadStats() {
       { label: 'Depth', val: t.summitDepth  },
     ].filter(s => s.val !== undefined && s.val !== null && s.val !== '');
 
+    // Snow on each of the last three days: the totals run back from now, so each one has to be bigger than the last.
+    // Then the turkey stands in for the snowflake at 72h, and the 12h GIF stays away so there's only one.
+    const [h24, h48, h72] = ['24h', '48h', '72h'].map(k => parseFloat(t[k]));
+    const turkey = h24 > 0 && h48 > h24 && h72 > h48;
+
     statsOverlay.innerHTML = `
       <div class="stats-header">
         <a href="https://www.ski49n.com/mountain-info/expanded-conditions" target="_blank" class="sec-hdr" style="text-decoration:none;">Latest Snowfall<span class="sec-src">Source</span></a>
@@ -1183,12 +1191,12 @@ async function loadStats() {
       </div>
       <div class="stats-table">
         <div class="stats-row stat-labels">${stats.map(s => {
-          const mb = s.label === '12h' && parseFloat(s.val) >= 5
+          const mb = !turkey && s.label === '12h' && parseFloat(s.val) >= 5
             ? (() => { const g = randomSnowGif(); return `<span class="mb-wrap"><img class="mb-gif" src="${g.src}" style="width:${g.size}px;height:${g.size}px;" alt=""/></span>`; })()
             : '';
           return `<div>${s.label}${mb}</div>`;
         }).join('')}</div>
-        <div class="stats-row stat-values">${stats.map(s => `<div>${s.val}"${snowIcon}</div>`).join('')}</div>
+        <div class="stats-row stat-values">${stats.map(s => `<div>${s.val}"${turkey && s.label === '72h' ? '<img class="turkey-72" src="snow_gifs/turkey.gif" alt="snow"/>' : snowIcon}</div>`).join('')}</div>
       </div>
     `;
     slashZeros(statsOverlay.querySelector('.stat-values'));
