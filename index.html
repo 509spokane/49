@@ -385,22 +385,25 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .fc-col > .fc-sky { height: 62px; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 5px 1px 0; background: #f8fafc; border-top: none; }
 .fc-sky svg { flex: none; width: 28px; height: 28px; }
 .fc-sky span { font-size: 11px; font-weight: 600; line-height: 1.1; color: #334155; white-space: normal; }
-.fc-col > .fc-band[data-band$="snow"], .fc-band-label[data-band$="snow"] { background: #4a73c4; }
 .fc-col > .fc-band[data-band="daily"], .fc-band-label[data-band="daily"] { background: #2b4b9f; }
 .fc-col > .fc-band[data-band="multi"], .fc-band-label[data-band="multi"] { background: #12225a; }
 .fc-col > .fc-hi { background: #fefce8; color: #92400e; font-weight: 600; border-top: none; }
-.fc-col > .fc-sd { background: #fffef5; }
 .fc-col > .fc-lo { background: #f1f5f9; color: #334155; font-weight: 600; border-top: none; }
-.fc-col > .fc-sn { background: #f8fafc; }
 .fc-col > .fc-tot { height: 48px; flex-direction: column; justify-content: flex-start; gap: 1px; background: #dde4ed; color: #1e293b; }
-.fc-col > .fc-daily { background: #dde4ed; color: #1e293b; border-top: none; }
+.fc-col > .fc-daily { height: 66px; flex-direction: column; justify-content: flex-start; padding-top: 5px; background: #dde4ed; border-top: none; }
+/* The day and night amounts that add up to the total under them */
+.fc-part { height: 16px; font-size: 12px; font-weight: 500; line-height: 16px; color: #475569; }
+.fc-daily-val { display: flex; align-items: center; height: 20px; margin-top: 3px; }
+.text-big .fc-part { font-size: 10.5px; letter-spacing: -0.2px; }
+.forecast-grid:not(.snow-days) .fc-col > .fc-daily { height: 30px; }
 /* Every snow number looks the same, whichever row it's in */
-.fc-col > .fc-sd, .fc-col > .fc-sn, .fc-col > .fc-daily, .fc-col > .fc-tot { color: #1e293b; font-size: 14px; font-weight: 700; }
-.text-big .fc-col > .fc-sd, .text-big .fc-col > .fc-sn, .text-big .fc-col > .fc-daily, .text-big .fc-col > .fc-tot { font-size: 12px; }
+.fc-col > .fc-daily, .fc-col > .fc-tot { color: #1e293b; font-size: 14px; font-weight: 700; }
+.text-big .fc-col > .fc-daily, .text-big .fc-col > .fc-tot { font-size: 12px; }
 .fc-col > :last-child { border-radius: 0 0 6px 6px; }
 /* Settings: Daily Snow Totals, Multi-day Snow Totals */
-.no-daily .fc-daily, .no-daily [data-band="daily"], .no-multi .fc-tot, .no-multi [data-band="multi"] { display: none !important; }
-.no-multi .fc-col > .fc-daily, .no-multi.no-daily .fc-col > .fc-sn { border-radius: 0 0 6px 6px; }
+.no-daily .fc-daily-val, .no-daily .total-word, .no-multi .fc-tot, .no-multi [data-band="multi"] { display: none !important; }
+.no-daily.snow-days .fc-col > .fc-daily { height: 42px; }
+.no-multi .fc-col > .fc-daily { border-radius: 0 0 6px 6px; }
 .fc-col > .fc-hi.warm { background: #fefacd; }
 .fc-col > .fc-lo.cold { background: #dbeafe; }
 .fc-tot-label { align-self: stretch; box-sizing: border-box; margin-bottom: 3px; padding: 3px 0; background: #cbd5e1; color: #111; font-size: 10px; font-weight: 700; line-height: 1.2; letter-spacing: 0; }
@@ -409,9 +412,11 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 /* When a cell's text is wider than its cell (bigger Text size, narrow phone), fitForecastCells
    stacks the snow icon under each amount; tight also shrinks the text. */
 .forecast-grid.measuring .mb-wrap { display: none; }
-.forecast-grid.stacked .fc-col > .fc-sd, .forecast-grid.stacked .fc-col > .fc-sn, .forecast-grid.stacked .fc-col > .fc-daily { height: 44px; flex-direction: column; line-height: 1.1; }
+.forecast-grid.stacked:not(.no-daily) .fc-col > .fc-daily { height: 80px; }
+.forecast-grid.stacked .fc-daily-val { height: 34px; flex-direction: column; line-height: 1.1; }
 .forecast-grid.tight .fc-col { font-size: 13px; }
-.forecast-grid.tight .fc-col > .fc-sd, .forecast-grid.tight .fc-col > .fc-sn, .forecast-grid.tight .fc-col > .fc-daily, .forecast-grid.tight .fc-col > .fc-tot { font-size: 12px; }
+.forecast-grid.tight .fc-col > .fc-daily, .forecast-grid.tight .fc-col > .fc-tot { font-size: 12px; }
+.forecast-grid.tight .fc-part { font-size: 10px; letter-spacing: -0.3px; }
 .forecast-grid.tight .fc-col .snow-label, .forecast-grid.tight .fc-tot-label { font-size: 9px; }
 /* Band words span from the right edge of the first day to the left edge of the last */
 .fc-band-label { position: absolute; display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 2px; box-sizing: border-box; color: #fff; font-size: 10px; font-weight: 700; line-height: 1; pointer-events: none; }
@@ -1557,18 +1562,17 @@ async function loadForecast() {
       weatherGrid.appendChild(wxCard);
       card.innerHTML = `
         <div class="fc-h">${headerName}${hasDaySnow ? snowIcon : ''}</div>
-        <div class="fc-band" data-band="daysnow"></div>
-        <div class="fc-sd">${isToday && !day ? '&nbsp;' : snowCell(daySnow)}</div>
-        <div class="fc-band" data-band="nightsnow"></div>
-        <div class="fc-sn">${snowCell(nightSnow)}</div>
         <div class="fc-band" data-band="daily"></div>
-        <div class="fc-daily">${snowCell(dailyVal)}</div>
+        <div class="fc-daily">
+          <div class="fc-part">${daySnow ? `Day ${daySnow}` : ''}</div>
+          <div class="fc-part">${nightSnow ? `Night ${nightSnow}` : ''}</div>
+          <div class="fc-daily-val">${snowCell(dailyVal)}</div>
+        </div>
         ${SHOW_TOTALS ? `<div class="fc-band" data-band="multi"></div><div class="fc-tot">${totalVal ? `<span class="fc-tot-label">${totalLabel}</span><span class="fc-tot-val">${totalVal}${snowIcon}${gifSlot(totalVal)}</span>` : `<span class="fc-tot-label blank" aria-hidden="true">${totalLabel}</span>`}</div>` : ''}`;
       grid.appendChild(card);
     });
 
     if (SHOW_TOTALS && !hasAnyTotal) grid.querySelectorAll('.fc-tot, .fc-band[data-band="multi"]').forEach(el => el.remove());
-    if (!grid.querySelector('.fc-daily .snow-icon')) grid.querySelectorAll('.fc-daily, .fc-band[data-band="daily"]').forEach(el => el.remove());
     grid.classList.toggle('snow-days', !!grid.querySelector('.fc-h .snow-icon'));
     snowGifHtml = mbGif;
     placeSnowGif(grid);
@@ -1579,9 +1583,8 @@ async function loadForecast() {
     weatherGrid.insertAdjacentHTML('beforeend',
       bandLabel('day', 'DAYTIME HIGH', weatherGrid) + bandLabel('night', 'OVERNIGHT LOW', weatherGrid));
     grid.insertAdjacentHTML('beforeend',
-      bandLabel('daysnow', 'DAYTIME SNOW') +
-      bandLabel('nightsnow', 'OVERNIGHT SNOW') +
-      bandLabel('daily', 'DAILY SNOW TOTAL') +
+      // With daily totals off, the day and night amounts stay and the heading drops the word TOTAL
+      bandLabel('daily', 'DAILY SNOW TOTAL').replace(/(?:<span>[^<]*<\/span>){6}(?=<\/div>)/, m => m.replace(/<span>/g, '<span class="total-word">')) +
       bandLabel('multi', 'MULTI-DAY SNOW TOTAL'));
     slashZeros(grid);
     slashZeros(weatherGrid);
