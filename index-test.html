@@ -435,7 +435,6 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .cold-gif { flex: 0 1 44px; width: 44px; min-width: 0; height: 32px; object-fit: contain; object-position: right bottom; align-self: flex-end; margin-right: 2px; }
 .forecast-grid.measuring .cold-gif { display: none; }
 .mb-gif[src$="shocked.jpg"] { filter: brightness(1.6); }
-.mb-gif[src$="turkey.gif"] { filter: brightness(1.45); }
 .mb-gif[src$="peanuts.gif"] { transform: scaleX(-1); }
 /* Snow-groomer driving the N in NORTH on the header.
    JS positions .header-groomer-wrap along the N path on every frame — using SVG
@@ -1043,7 +1042,7 @@ function placeSnowGif(grid) {
     const multi = !!el.closest('.fc-tot'), daily = !!el.closest('.fc-daily');
     if ((multi && grid.classList.contains('no-multi')) || (daily && grid.classList.contains('no-daily'))) return;
     const v = parseFloat(el.dataset.max), rank = multi ? 2 : daily ? 1 : 0;
-    if (v < 5 && !grid.classList.contains('turkey')) return;
+    if (v < 5) return;
     if (!best || v > best.v || (v === best.v && rank >= best.rank)) best = { el, v, rank };
   });
   if (!best) return;
@@ -1436,7 +1435,7 @@ async function loadForecast() {
     const mbGif = `<span class="mb-wrap"><img class="mb-gif" src="${_g.src}" style="width:${_g.size}px;height:${_g.size}px;" alt=""/></span>`;
     // Every snow amount gets an empty slot; after the table is drawn only the
     // biggest one showing gets it (a tie goes to a total), so the table never shows more than one.
-    // It has to be 5" or more, unless there are three snow days in a row: then it's always the turkey.
+    // It has to be 5" or more.
     const gifSlot = f => f ? `<span class="mb-slot" data-max="${parseRange(f).max}"></span>` : '';
 
     {
@@ -1450,7 +1449,6 @@ async function loadForecast() {
     const weatherGrid = document.getElementById('weatherGrid');
     grid.innerHTML = weatherGrid.innerHTML = '';
     let cumMin = 0, cumMax = 0, hasAnyTotal = false;
-    let snowStreak = 0, longestStreak = 0; // days in a row with snow shown
     let firstSnowDay = null; // a total starts on the first day with snow shown
 
     // Hide snow amounts under 1" (treat as 0, don't display)
@@ -1493,8 +1491,6 @@ async function loadForecast() {
 
       // Totals start on the first day with snow shown, so they add up only what the table shows
       const hasDaySnow = daySnow || nightSnow;
-      snowStreak = hasDaySnow ? snowStreak + 1 : 0;
-      longestStreak = Math.max(longestStreak, snowStreak);
       if (hasDaySnow && !firstSnowDay) firstSnowDay = day || night;
       if (!firstSnowDay) { cumMin = 0; cumMax = 0; }
 
@@ -1553,9 +1549,7 @@ async function loadForecast() {
     if (SHOW_TOTALS && !hasAnyTotal) grid.querySelectorAll('.fc-tot, .fc-band[data-band="multi"]').forEach(el => el.remove());
     if (!grid.querySelector('.fc-daily .snow-icon')) grid.querySelectorAll('.fc-daily, .fc-band[data-band="daily"]').forEach(el => el.remove());
     grid.classList.toggle('snow-days', !!grid.querySelector('.fc-h .snow-icon'));
-    const turkey = longestStreak >= 3;
-    grid.classList.toggle('turkey', turkey);
-    snowGifHtml = turkey ? mbGif.replace(_g.src, 'snow_gifs/turkey.gif') : mbGif;
+    snowGifHtml = mbGif;
     placeSnowGif(grid);
 
     const spread = w => [...w].map(c => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('');
