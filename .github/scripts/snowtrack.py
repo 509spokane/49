@@ -1,4 +1,4 @@
-import json, os, sys, time, urllib.request
+import json, os, re, sys, time, urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -21,6 +21,8 @@ WINDOW_END_HOUR = 6
 ROOT = Path("snowtrack")
 FC_DIR = ROOT / "forecasts"
 REPORTS = ROOT / "reports.json"
+RUNS = ROOT / "runs.json"
+RUNS_KEEP_DAYS = 10
 DATA = ROOT / "data.json"
 ALERT_STATE = ROOT / "alert_state.json"
 OBS_OM = ROOT / "obs_openmeteo.json"
@@ -94,11 +96,24 @@ def snapshot_forecasts(now_pt):
         print(f"Saved forecast snapshot {path} (nws={bool(snap['nws'])}, openmeteo={bool(snap['openmeteo'])})")
 
 
+def snapshot_runs(now_pt, runs):
+    """Every run open at some point each day, so the page can say which ones opened since yesterday."""
+    if not runs:
+        return
+    # Some names are in two basins, so the basin is part of the name kept.
+    is_open = {f"{r['basin']}|{r['name']}" for r in runs if re.search("open|groom", r["status"], re.I)}
+    days = load(RUNS, {})
+    today = str(now_pt.date())
+    days[today] = sorted(is_open | set(days.get(today, [])))
+    save(RUNS, {d: days[d] for d in sorted(days)[-RUNS_KEEP_DAYS:]})
+
+
 def snapshot_report(now_pt):
     r = get_json(REPORT_URL)
     if not r or "totals" not in r:
         print("Mountain report unavailable")
         return
+    snapshot_runs(now_pt, r.get("runs"))
     t = r["totals"]
     reports = load(REPORTS, [])
     if reports and reports[-1]["updated"] == t.get("updated"):

@@ -582,6 +582,22 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 /* The switch says what it's doing: Show or Hide */
 .toggle-slider:after { content: 'Hide'; position: absolute; top: 0; bottom: 0; left: 22px; right: 6px; text-align: center; font-size: 12px; font-weight: 700; line-height: 22px; color: #334155; }
 .toggle-switch input:checked + .toggle-slider:after { content: 'Show'; left: 6px; right: 22px; color: #fff; }
+/* Lifts: green number and name when running, red when closed */
+.lifts-head { margin: 2px 0 0; font-size: 14px; font-weight: 700; color: #111; }
+.lifts-report { font-size: 13px; font-weight: 500; }
+.lifts { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 9px 8px; margin: 8px 0 12px; }
+.lifts .lift { display: flex; align-items: center; gap: 7px; font-size: 12px; line-height: 1.2; color: #64748b; white-space: nowrap; }
+.lifts .lift:first-child { grid-column: 1 / -1; justify-self: center; }
+.lifts .lift-num { flex: none; font-size: 24px; font-weight: 700; line-height: 1; }
+.lifts .lift-name { font-size: 13.5px; font-weight: 700; }
+.lifts .lift-num, .lifts .lift-name { color: #15803d; }
+.lifts .closed .lift-num, .lifts .closed .lift-name { color: #dc2626; }
+.text-big .lifts .lift { gap: 5px; font-size: 11px; }
+.text-big .lifts .lift-name { font-size: 12.5px; }
+.text-big .lifts .lift-num { font-size: 21px; }
+/* Only read aloud; the red says it on screen */
+.lift-closed { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.new-runs { margin: 0 0 12px; padding: 9px 11px; border-radius: 8px; background: #dcfce7; color: #1e293b; font-size: 15px; line-height: 1.4; }
 .runs-basin { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #64748b; margin: 10px 0 2px; }
 .runs-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; }
 .runs-list .lift-row { align-items: flex-start; line-height: 1.2; }
@@ -730,6 +746,7 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
     <span id="liftsAsOf" class="sec-asof"></span>
   </div>
   <div id="liftsGrid" style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:2px 12px;"><span style="font-size:12px;color:#94a3b8;">Loading...</span></div>
+  <div id="newRuns" class="new-runs" hidden></div>
   <div id="trailMap"></div>
   <div id="runsGrid"></div>
 </div>
@@ -1642,12 +1659,58 @@ function loadTrailMap() {
   box.append(f);
 }
 
+// Every lift, by its number on the trail map. The resort's report names only the ones running, so the rest are closed.
+const LIFTS = [
+  { num: 1, name: 'Northern Spirit', type: 'high-speed quad' },
+  { num: 2, name: 'Grubstake', type: 'double' },
+  { num: 3, name: 'Dreamer', type: 'quad' },
+  { num: 4, name: 'Silver Lode', type: 'double' },
+  { num: 5, name: 'Sunrise', type: 'quad' },
+  { num: 6, name: 'Angel Peak', type: 'double' },
+  { num: 7, name: 'Gold Fever', type: 'conveyor' },
+];
+// Returns false when the report names no lift we know, so a missing report never shows everything as closed.
+function renderLifts(running, updated) {
+  const el = document.getElementById('liftsGrid');
+  const plain = t => t.toLowerCase().replace(/[^a-z]/g, '');
+  const names = (running || []).map(plain);
+  const lifts = LIFTS.map(l => ({ ...l, open: names.some(n => n.includes(plain(l.name))) }));
+  const open = lifts.filter(l => l.open).length;
+  if (!open) return false;
+  // The lifts come from the conditions report, which can be older than the runs, so say so when it isn't today's.
+  const when = updated ? formatUpdated(updated) : '';
+  const old = when && !when.startsWith('Today') ? ` <span class="lifts-report">${asOfHtml(when)}</span>` : '';
+  el.style.display = 'block';
+  el.innerHTML = `<div class="lifts-head">${open === lifts.length ? `All ${open}` : `${open} of ${lifts.length}`} lifts running${old}</div>
+    <div class="lifts">${lifts.map(l => `<div class="lift${l.open ? '' : ' closed'}"><span class="lift-num">${l.num}</span><span><span class="lift-name">${l.name}</span>, ${l.type}${l.open ? '' : '<span class="lift-closed"> (closed)</span>'}</span></div>`).join('')}</div>`;
+  return true;
+}
+
+// Runs open now that weren't open at any time yesterday. The snow tracker saves each day's list.
+async function loadNewRuns(runs) {
+  const el = document.getElementById('newRuns');
+  try {
+    const res = await fetch('snowtrack/runs.json?t=' + Date.now());
+    if (!res.ok) return;
+    const days = await res.json();
+    const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }).split('-').map(Number);
+    const before = days[new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10)];
+    if (!before || !before.length) return;
+    const fresh = runs.filter(r => /open|groom/i.test(r.status) && !before.includes(`${r.basin}|${r.name}`)).map(r => r.name);
+    if (!fresh.length) return;
+    el.innerHTML = `<b>${fresh.length} ${fresh.length === 1 ? 'run' : 'runs'} opened since yesterday</b><div></div>`;
+    el.lastChild.textContent = fresh.join(', ');
+    el.hidden = false;
+  } catch(e) {}
+}
+
 async function loadLifts() {
   try {
     const data = await fetchWorker();
     const grid = document.getElementById('liftsGrid');
     const hasRuns = renderRuns(data.runs);
-    if (hasRuns) loadTrailMap();
+    if (hasRuns) { loadTrailMap(); loadNewRuns(data.runs); }
+    if (renderLifts(data.liftsRunning, data.totals && data.totals.updated)) return;
     if (!data.lifts || !data.lifts.length) {
       grid.innerHTML = hasRuns ? '' : '<span style="font-size:12px;color:#94a3b8;">No lift data available</span>';
       return;

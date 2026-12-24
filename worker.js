@@ -72,6 +72,10 @@ async function handleRequest(request) {
       conditions:    boxVal(summitWeather, 'Current Weather')
     }
 
+    // Lifts running, by name: "Northern Spirit High Speed Quad, Sunrise Quad, ..."
+    const liftsRunning = boxVal(weatherHtml, 'Chairs Operating').replace(/&amp;/g, '&')
+      .split(',').map(n => n.trim()).filter(Boolean)
+
     // Special Notes: <h4>Special Notes</h4><h5>text</h5>
     const snMatch = html.match(/<h4>\s*Special Notes\s*<\/h4>\s*<h5>([^<]*)<\/h5>/i)
     const specialNotes = snMatch ? snMatch[1].trim() : ''
@@ -100,7 +104,7 @@ async function handleRequest(request) {
       if (basin && name && status && !name.includes("/")) runs.push({ basin, name, status })
     }
 
-    return new Response(JSON.stringify({ totals, summit, forecast: {}, specialNotes, lifts, runs }), { headers })
+    return new Response(JSON.stringify({ totals, summit, forecast: {}, specialNotes, lifts, liftsRunning, runs }), { headers })
   } catch (e) {
     return new Response(JSON.stringify({ error: e.message }), { headers, status: 500 })
   }
