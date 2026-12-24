@@ -262,7 +262,7 @@ body {
 
 /* Reserve slot heights while data is loading so webcams don't jump down. Cleared once each section has loaded. */
 #secw-specialNotes.reserving { min-height: 101px; }
-#secw-snowfall.reserving { min-height: 131px; }
+#secw-snowfall.reserving { min-height: 129px; }
 #forecastGrid.reserving { min-height: 190px; }
 #weatherGrid.reserving { min-height: 180px; }
 #secw-lifts.reserving { min-height: 185px; }
@@ -414,6 +414,9 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 /* DM Sans has no slashed-zero glyph, so draw the slash over the 0 */
 .z0 { position: relative; display: inline-block; }
 .z0::after { content: ''; position: absolute; left: 50%; top: 52%; width: 0.09em; height: 0.78em; background: currentColor; transform: translate(-50%, -50%) rotate(32deg); border-radius: 1px; }
+.stats-row.stat-values > div { white-space: nowrap; }
+.text-big .stat-labels .mb-gif { width: 30px !important; height: 30px !important; top: -20px; }
+.stat-values .snow-icon { width: 16px; height: 16px; vertical-align: -1px; }
 .snow-label { font-size: 13px; font-weight: 500; color: #64748b; }
 .snow-icon { flex: none; width: 13px; height: 13px; margin-left: 3px; fill: none; stroke: #2563eb; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fc-tot-val { display: flex; align-items: center; }
@@ -428,6 +431,7 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .cold-gif { flex: 0 1 44px; width: 44px; min-width: 0; height: 32px; object-fit: contain; object-position: right bottom; align-self: flex-end; margin-right: 2px; }
 .forecast-grid.measuring .cold-gif { display: none; }
 .mb-gif[src$="shocked.jpg"] { filter: brightness(1.6); }
+.mb-gif[src$="turkey.gif"] { filter: brightness(1.45); }
 .mb-gif[src$="peanuts.gif"] { transform: scaleX(-1); }
 /* Snow-groomer driving the N in NORTH on the header.
    JS positions .header-groomer-wrap along the N path on every frame — using SVG
@@ -1046,6 +1050,7 @@ function placeSnowGif(grid) {
     const multi = !!el.closest('.fc-tot'), daily = !!el.closest('.fc-daily');
     if ((multi && grid.classList.contains('no-multi')) || (daily && grid.classList.contains('no-daily'))) return;
     const v = parseFloat(el.dataset.max), rank = multi ? 2 : daily ? 1 : 0;
+    if (v < 5 && !grid.classList.contains('turkey')) return;
     if (!best || v > best.v || (v === best.v && rank >= best.rank)) best = { el, v, rank };
   });
   if (!best) return;
@@ -1087,6 +1092,7 @@ function placeBandsIn(grid) {
 }
 window.addEventListener('resize', placeForecastBands);
 
+const snowIcon = '<svg class="snow-icon" viewBox="0 0 24 24" role="img" aria-label="snow"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 3.5l3 3 3-3M9 20.5l3-3 3 3M2.8 11l4.1-1.1L5.8 5.8M21.2 13l-4.1 1.1 1.1 4.1M21.2 11l-4.1-1.1 1.1-4.1M2.8 13l4.1 1.1-1.1 4.1"/></svg>';
 function randomSnowGif() {
   const name = _snowGifs[Math.floor(Math.random() * _snowGifs.length)];
   return { src: 'snow_gifs/' + name, size: 44 };
@@ -1182,7 +1188,7 @@ async function loadStats() {
             : '';
           return `<div>${s.label}${mb}</div>`;
         }).join('')}</div>
-        <div class="stats-row stat-values">${stats.map(s => `<div>${s.val}" <span class="snow-label">Snow</span></div>`).join('')}</div>
+        <div class="stats-row stat-values">${stats.map(s => `<div>${s.val}"${snowIcon}</div>`).join('')}</div>
       </div>
     `;
     slashZeros(statsOverlay.querySelector('.stat-values'));
@@ -1428,16 +1434,12 @@ async function loadForecast() {
       return `${fMin}-${fMax}"`;
     }
 
-    function needsMindBlown(formatted) {
-      if (!formatted) return false;
-      return parseRange(formatted).max >= 5;
-    }
-
     const _g = randomSnowGif();
     const mbGif = `<span class="mb-wrap"><img class="mb-gif" src="${_g.src}" style="width:${_g.size}px;height:${_g.size}px;" alt=""/></span>`;
-    // Every cell that earns the GIF gets an empty slot; after the table is drawn only the
+    // Every snow amount gets an empty slot; after the table is drawn only the
     // biggest one showing gets it (a tie goes to a total), so the table never shows more than one.
-    const gifSlot = f => needsMindBlown(f) ? `<span class="mb-slot" data-max="${parseRange(f).max}"></span>` : '';
+    // It has to be 5" or more, unless there are three snow days in a row: then it's always the turkey.
+    const gifSlot = f => f ? `<span class="mb-slot" data-max="${parseRange(f).max}"></span>` : '';
 
     {
       const now = new Date();
@@ -1450,6 +1452,7 @@ async function loadForecast() {
     const weatherGrid = document.getElementById('weatherGrid');
     grid.innerHTML = weatherGrid.innerHTML = '';
     let cumMin = 0, cumMax = 0, hasAnyTotal = false;
+    let snowStreak = 0, longestStreak = 0; // days in a row with snow shown
     let firstSnowDay = null; // a total starts on the first day with snow shown
 
     // Hide snow amounts under 1" (treat as 0, don't display)
@@ -1458,7 +1461,6 @@ async function loadForecast() {
       return parseRange(s).max < 1 ? '' : s;
     }
 
-    const snowIcon = '<svg class="snow-icon" viewBox="0 0 24 24" role="img" aria-label="snow"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 3.5l3 3 3-3M9 20.5l3-3 3 3M2.8 11l4.1-1.1L5.8 5.8M21.2 13l-4.1 1.1 1.1 4.1M21.2 11l-4.1-1.1 1.1-4.1M2.8 13l4.1 1.1-1.1 4.1"/></svg>';
 
     // If first period is nighttime we're past today's daytime
     const isEvening = periods.length > 0 && periods[0].isDaytime === false;
@@ -1493,6 +1495,8 @@ async function loadForecast() {
 
       // Totals start on the first day with snow shown, so they add up only what the table shows
       const hasDaySnow = daySnow || nightSnow;
+      snowStreak = hasDaySnow ? snowStreak + 1 : 0;
+      longestStreak = Math.max(longestStreak, snowStreak);
       if (hasDaySnow && !firstSnowDay) firstSnowDay = day || night;
       if (!firstSnowDay) { cumMin = 0; cumMax = 0; }
 
@@ -1551,7 +1555,9 @@ async function loadForecast() {
     if (SHOW_TOTALS && !hasAnyTotal) grid.querySelectorAll('.fc-tot, .fc-band[data-band="multi"]').forEach(el => el.remove());
     if (!grid.querySelector('.fc-daily .snow-icon')) grid.querySelectorAll('.fc-daily, .fc-band[data-band="daily"]').forEach(el => el.remove());
     grid.classList.toggle('snow-days', !!grid.querySelector('.fc-h .snow-icon'));
-    snowGifHtml = mbGif;
+    const turkey = longestStreak >= 3;
+    grid.classList.toggle('turkey', turkey);
+    snowGifHtml = turkey ? mbGif.replace(_g.src, 'snow_gifs/turkey.gif') : mbGif;
     placeSnowGif(grid);
 
     const spread = w => [...w].map(c => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('');
