@@ -265,6 +265,7 @@ body {
 #secw-specialNotes.reserving { min-height: 101px; }
 #secw-snowfall.reserving { min-height: 131px; }
 #forecastGrid.reserving { min-height: 190px; }
+#weatherGrid.reserving { min-height: 180px; }
 #secw-lifts.reserving { min-height: 185px; }
 #specialNotesDismissedHint {
   display: none;
@@ -326,7 +327,7 @@ body {
   color: #111;
   margin: 6px 10px 8px;
 }
-#noaaUpdated {
+#noaaUpdated, #weatherUpdated {
   text-transform: none;
   font-weight: normal;
   letter-spacing: normal;
@@ -372,8 +373,19 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 /* Fixed row heights keep the five day columns aligned with the band labels */
 .fc-col { flex: 1; min-width: 0; text-align: center; font-size: 16px; }
 .fc-col > div { height: 30px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-top: 1px solid rgba(0,0,0,0.05); white-space: nowrap; }
-.fc-col > .fc-h { border-top: none; background: #cbd5e1; color: #111; font-weight: 700; border-radius: 6px 6px 0 0; }
-.fc-col > .fc-band { height: 20px; background: #cbd5e1; border-top: none; }
+/* The white line keeps the day names apart from the dark blue header right under them */
+.fc-col > .fc-h { border-top: none; border-bottom: 2px solid #fff; background: #3459a8; color: #fff; font-weight: 700; border-radius: 6px 6px 0 0; }
+.fc-col > .fc-band { height: 20px; border-top: none; }
+/* Header shades, lightest to darkest: temperatures, snow, daily total, multi-day total */
+.fc-col > .fc-band, .fc-band-label { background: #b3c8ee; }
+#weatherGrid .fc-band-label { color: #12225a; }
+/* The day's weather: a picture over a word or two */
+.fc-col > .fc-sky { height: 62px; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 5px 1px 0; background: #f8fafc; border-top: none; }
+.fc-sky svg { flex: none; width: 28px; height: 28px; }
+.fc-sky span { font-size: 11px; font-weight: 600; line-height: 1.1; color: #334155; white-space: normal; }
+.fc-col > .fc-band[data-band$="snow"], .fc-band-label[data-band$="snow"] { background: #4a73c4; }
+.fc-col > .fc-band[data-band="daily"], .fc-band-label[data-band="daily"] { background: #2b4b9f; }
+.fc-col > .fc-band[data-band="multi"], .fc-band-label[data-band="multi"] { background: #12225a; }
 .fc-col > .fc-hi { background: #fefce8; color: #92400e; font-weight: 600; border-top: none; }
 .fc-col > .fc-sd { background: #fffef5; }
 .fc-col > .fc-lo { background: #f1f5f9; color: #334155; font-weight: 600; border-top: none; }
@@ -396,12 +408,10 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .forecast-grid.tight .fc-col { font-size: 13px; }
 .forecast-grid.tight .fc-col .snow-label, .forecast-grid.tight .fc-tot-label { font-size: 9px; }
 /* Band words span from the right edge of the first day to the left edge of the last */
-.fc-band-label { position: absolute; background: #cbd5e1; display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 2px; box-sizing: border-box; color: #334155; font-size: 10px; font-weight: 700; line-height: 1; pointer-events: none; }
-.no-temp-only.hidden { display: none; }
+.fc-band-label { position: absolute; display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 2px; box-sizing: border-box; color: #fff; font-size: 10px; font-weight: 700; line-height: 1; pointer-events: none; }
 /* DM Sans has no slashed-zero glyph, so draw the slash over the 0 */
 .z0 { position: relative; display: inline-block; }
 .z0::after { content: ''; position: absolute; left: 50%; top: 52%; width: 0.09em; height: 0.78em; background: currentColor; transform: translate(-50%, -50%) rotate(32deg); border-radius: 1px; }
-.weather-temp.hidden { display: none; }
 .snow-label { font-size: 13px; font-weight: 500; color: #64748b; }
 .snow-icon { flex: none; width: 13px; height: 13px; margin-left: 3px; fill: none; stroke: #2563eb; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fc-tot-val { display: flex; align-items: center; }
@@ -522,7 +532,7 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 }
 .toggle-switch {
   position: relative;
-  width: 40px;
+  width: 66px;
   height: 22px;
   flex-shrink: 0;
 }
@@ -551,7 +561,12 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   transition: transform 0.2s;
 }
 .toggle-switch input:checked + .toggle-slider { background: #64748b; }
-.toggle-switch input:checked + .toggle-slider:before { transform: translateX(18px); }
+.toggle-switch input:checked + .toggle-slider:before { transform: translateX(44px); }
+/* The switch says what it's doing: Show or Hide (On or Off for the one that isn't a section) */
+.toggle-slider:after { content: 'Hide'; position: absolute; top: 0; bottom: 0; left: 22px; right: 6px; text-align: center; font-size: 12px; font-weight: 700; line-height: 22px; color: #334155; }
+.toggle-switch input:checked + .toggle-slider:after { content: 'Show'; left: 6px; right: 22px; color: #fff; }
+#toggleCustomOrder + .toggle-slider:after { content: 'Off'; }
+#toggleCustomOrder:checked + .toggle-slider:after { content: 'On'; }
 .runs-basin { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #64748b; margin: 10px 0 2px; }
 .runs-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; }
 .runs-list .lift-row { align-items: flex-start; line-height: 1.2; }
@@ -596,7 +611,7 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 @media (max-width: 480px) and (orientation: portrait) {
   .forecast-grid { gap: 3px; }
 }
-#forecastGrid { container-type: inline-size; }
+#forecastGrid, #weatherGrid { container-type: inline-size; }
 @container (max-width: 340px) {
   .fc-col { font-size: 12px; }
   .fc-col .snow-label { font-size: 10px; }
@@ -674,6 +689,11 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 
 <div id="secw-snowfall" class="reserving">
   <div id="statsOverlay">Loading snow data...</div>
+</div>
+
+<div id="secw-weather" style="display:none;">
+<div class="forecast-caption"><a href="#" id="noaaWeatherLink" class="sec-hdr" style="color:inherit;text-decoration:none;cursor:pointer;">NOAA Weather Forecast<span class="sec-src">Source</span></a><span id="weatherUpdated" class="sec-asof"></span></div>
+<div class="forecast-grid reserving" id="weatherGrid"></div>
 </div>
 
 <div id="secw-forecast">
@@ -860,7 +880,7 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   </div>
   <div id="srow-specialNotes" class="settings-row" style="order:1;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-specialNotes" class="order-input" min="1" max="6" value="1" style="display:none;">
+      <input type="number" id="order-specialNotes" class="order-input" min="1" max="7" value="1" style="display:none;">
       <label for="toggleSpecialNotes" style="cursor:pointer;">Special Notes</label>
     </div>
     <label class="toggle-switch">
@@ -870,7 +890,7 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   </div>
   <div id="srow-snowfall" class="settings-row" style="order:2;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-snowfall" class="order-input" min="1" max="6" value="2" style="display:none;">
+      <input type="number" id="order-snowfall" class="order-input" min="1" max="7" value="2" style="display:none;">
       <label for="toggleConditions" style="cursor:pointer;">Snow Conditions</label>
     </div>
     <label class="toggle-switch">
@@ -878,9 +898,19 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
       <span class="toggle-slider"></span>
     </label>
   </div>
-  <div id="srow-forecast" class="settings-row" style="order:3;">
+  <div id="srow-weather" class="settings-row" style="order:3;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-forecast" class="order-input" min="1" max="6" value="3" style="display:none;">
+      <input type="number" id="order-weather" class="order-input" min="1" max="7" value="3" style="display:none;">
+      <label for="toggleWeather" style="cursor:pointer;">NOAA Weather Forecast</label>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleWeather">
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div id="srow-forecast" class="settings-row" style="order:4;">
+    <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+      <input type="number" id="order-forecast" class="order-input" min="1" max="7" value="4" style="display:none;">
       <label for="toggleForecast" style="cursor:pointer;">NOAA Snow Forecast</label>
     </div>
     <label class="toggle-switch">
@@ -888,30 +918,23 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
       <span class="toggle-slider"></span>
     </label>
   </div>
-  <div id="srow-forecastTemps" class="settings-row" style="order:3;padding-left:16px;">
-    <label for="toggleWeather">Temps in Forecast</label>
-    <label class="toggle-switch">
-      <input type="checkbox" id="toggleWeather">
-      <span class="toggle-slider"></span>
-    </label>
-  </div>
-  <div id="srow-forecastDaily" class="settings-row" style="order:3;padding-left:16px;">
+  <div id="srow-forecastDaily" class="settings-row" style="order:4;padding-left:16px;">
     <label for="toggleDailyTotals">Daily Snow Totals</label>
     <label class="toggle-switch">
       <input type="checkbox" id="toggleDailyTotals" checked>
       <span class="toggle-slider"></span>
     </label>
   </div>
-  <div id="srow-forecastMulti" class="settings-row" style="order:3;padding-left:16px;">
+  <div id="srow-forecastMulti" class="settings-row" style="order:4;padding-left:16px;">
     <label for="toggleMultiTotals">Multi-day Snow Totals</label>
     <label class="toggle-switch">
       <input type="checkbox" id="toggleMultiTotals" checked>
       <span class="toggle-slider"></span>
     </label>
   </div>
-  <div id="srow-lifts" class="settings-row" style="order:4;">
+  <div id="srow-lifts" class="settings-row" style="order:5;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-lifts" class="order-input" min="1" max="6" value="4" style="display:none;">
+      <input type="number" id="order-lifts" class="order-input" min="1" max="7" value="5" style="display:none;">
       <label for="toggleGrooming" style="cursor:pointer;">Lift Status</label>
     </div>
     <label class="toggle-switch">
@@ -919,9 +942,9 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
       <span class="toggle-slider"></span>
     </label>
   </div>
-  <div id="srow-webcams" class="settings-row" style="order:5;">
+  <div id="srow-webcams" class="settings-row" style="order:6;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-webcams" class="order-input" min="1" max="6" value="5" style="display:none;">
+      <input type="number" id="order-webcams" class="order-input" min="1" max="7" value="6" style="display:none;">
       <label for="toggleWebcams" style="cursor:pointer;">Webcams</label>
     </div>
     <label class="toggle-switch">
@@ -929,9 +952,9 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
       <span class="toggle-slider"></span>
     </label>
   </div>
-  <div id="srow-facebook" class="settings-row" style="order:6;">
+  <div id="srow-facebook" class="settings-row" style="order:7;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-facebook" class="order-input" min="1" max="6" value="6" style="display:none;">
+      <input type="number" id="order-facebook" class="order-input" min="1" max="7" value="7" style="display:none;">
       <label for="toggleFacebook" style="cursor:pointer;">Facebook Feed</label>
     </div>
     <label class="toggle-switch">
@@ -1031,7 +1054,10 @@ function placeSnowGif(grid) {
 }
 
 function placeForecastBands() {
-  const grid = document.getElementById('forecastGrid');
+  placeBandsIn(document.getElementById('weatherGrid'));
+  placeBandsIn(document.getElementById('forecastGrid'));
+}
+function placeBandsIn(grid) {
   if (!grid || !grid.offsetParent) return;
   fitForecastCells(grid);
   // offset* values are relative to the grid and unaffected by the Text size zoom
@@ -1154,6 +1180,56 @@ async function loadStats() {
   }
 }
 
+// The day's weather as a picture and a word or two, from NOAA's short words ("Snow then Mostly Cloudy").
+// Where NOAA gives two, the one with snow counts, else the first.
+function skyFor(words, isDaytime) {
+  const parts = (words || '').split(/ then /i);
+  const w = parts.find(p => /snow|flurr/i.test(p)) || parts[0], has = re => re.test(w);
+  const maybe = has(/chance/i) ? ' possible' : has(/likely/i) ? ' likely' : '';
+  if (has(/thunder|t-?storm/i)) return ['storm', 'Storms' + maybe];
+  if (has(/freezing (rain|drizzle)|sleet|\bice\b|wintry/i)) return ['mix', 'Icy mix'];
+  if (has(/snow|flurr|blizzard/i)) {
+    if (has(/rain/i)) return ['mix', 'Rain & snow'];
+    return ['snow', maybe ? 'Snow' + maybe : has(/heavy|blizzard/i) ? 'Heavy snow' : has(/flurr/i) ? 'Flurries' : 'Snow'];
+  }
+  if (has(/rain|shower|drizzle/i)) return ['rain', 'Rain' + maybe];
+  if (has(/partly/i)) return ['partly', isDaytime && has(/sunny/i) ? 'Partly sunny' : 'Partly cloudy'];
+  if (has(/mostly cloudy/i)) return ['cloud', 'Mostly cloudy'];
+  if (has(/mostly (sunny|clear)/i)) return ['partly', isDaytime ? 'Mostly sunny' : 'Mostly clear'];
+  if (has(/(increasing|decreasing) clouds|clearing|becoming/i)) return ['partly', 'Partly cloudy'];
+  if (has(/cloud|overcast/i)) return ['cloud', 'Cloudy'];
+  if (has(/sunny|clear|fair|hot/i)) return ['clear', isDaytime ? 'Sunny' : 'Clear'];
+  if (has(/fog/i)) return ['fog', 'Foggy'];
+  if (has(/smoke|haze/i)) return ['fog', 'Hazy'];
+  if (has(/wind|breezy|blustery/i)) return ['wind', 'Windy'];
+  return ['', w.split(' ').slice(0, 2).join(' ')];
+}
+function skyIcon(kind, isDaytime) {
+  const cloud = (y, fill = '#94a3b8') => `<path transform="translate(0 ${y})" fill="${fill}" d="M7 18a4 4 0 0 1-.5-7.97 5.5 5.5 0 0 1 10.6-1.2A4.6 4.6 0 0 1 17 18z"/>`;
+  const sun = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f59e0b"/><g stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round">` +
+    [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M${x} ${y - r - 2}v-2" transform="rotate(${a} ${x} ${y})"/>`).join('') + '</g>';
+  const moon = (x, y, k) => `<path transform="translate(${x} ${y}) scale(${k})" fill="#64748b" d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>`;
+  const flake = (x, y) => `<path d="M${x} ${y - 2}v4M${x - 1.75} ${y - 1}l3.5 2M${x + 1.75} ${y - 1}l-3.5 2" stroke="#2563eb" stroke-width="1.1" stroke-linecap="round"/>`;
+  const drop = (x, y) => `<path d="M${x + 0.6} ${y - 2}l-1.2 4" stroke="#2563eb" stroke-width="1.7" stroke-linecap="round"/>`;
+  const art = {
+    clear: isDaytime ? sun(12, 12, 5) : moon(0, 0, 1),
+    partly: (isDaytime ? sun(15.5, 8.5, 3.6) : moon(8, 0, 0.62)) + cloud(3),
+    cloud: cloud(0),
+    snow: cloud(-3) + flake(7, 18.5) + flake(12, 20.5) + flake(17, 18.5),
+    rain: cloud(-3) + drop(7.5, 19) + drop(12, 20.5) + drop(16.5, 19),
+    mix: cloud(-3) + drop(8, 19.5) + flake(15.5, 19.5),
+    storm: cloud(-3) + '<path d="M13 14l-4 5h3l-1.5 4 4.5-5.5h-3z" fill="#f59e0b"/>',
+    fog: '<path d="M4 8h16M6 12h14M4 16h14" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>',
+    wind: '<path d="M3 9h11a2.5 2.5 0 1 0-2.4-3.2M3 13h15a2.5 2.5 0 1 1-2.4 3.2M3 17h7" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>',
+  }[kind];
+  return art ? `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">${art}</svg>` : '';
+}
+function skyCell(period) {
+  if (!period || !period.sky) return '';
+  const [kind, words] = skyFor(period.sky, period.isDaytime);
+  return `${skyIcon(kind, period.isDaytime)}<span>${words.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`;
+}
+
 // Full periods from the latest NOAA fetch — read by the detail popup.
 let _forecastPeriods = [];
 
@@ -1262,6 +1338,7 @@ async function loadForecast() {
       start: starts[i],
       temperature: Number.isNaN(parseInt(temps[i])) ? null : parseInt(temps[i]), // 0° is a real temperature
       detailedForecast: texts[i] || '',
+      sky: (data.data.weather || [])[i] || '',
       isDaytime: labels[i] === 'High'
     }));
     _forecastPeriods = allPeriods;
@@ -1351,19 +1428,18 @@ async function loadForecast() {
     // biggest one showing gets it (a tie goes to a total), so the table never shows more than one.
     const gifSlot = f => needsMindBlown(f) ? `<span class="mb-slot" data-max="${parseRange(f).max}"></span>` : '';
 
-    const noaaUpdated = document.getElementById('noaaUpdated');
-    if (noaaUpdated) {
+    {
       const now = new Date();
       let hr = now.getHours(), ampm = hr >= 12 ? 'pm' : 'am';
       hr = hr % 12 || 12;
-      noaaUpdated.innerHTML = asOfHtml(dateLabel(now, `@ ${hr}${ampm}`));
+      ['noaaUpdated', 'weatherUpdated'].forEach(id => { document.getElementById(id).innerHTML = asOfHtml(dateLabel(now, `@ ${hr}${ampm}`)); });
     }
 
     const grid = document.getElementById('forecastGrid');
-    grid.innerHTML = '';
+    const weatherGrid = document.getElementById('weatherGrid');
+    grid.innerHTML = weatherGrid.innerHTML = '';
     let cumMin = 0, cumMax = 0, hasAnyTotal = false;
     let firstSnowDay = null; // a total starts on the first day with snow shown
-    const tempHidden = localStorage.getItem('showWeather') === 'true' ? '' : ' hidden';
 
     // Hide snow amounts under 1" (treat as 0, don't display)
     function filterSnow(s) {
@@ -1439,13 +1515,21 @@ async function loadForecast() {
       card.className = 'fc-col';
       const cardStart = (day || night).start;
       if (cardStart) card.dataset.date = new Date(cardStart).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+      const wxCard = document.createElement('div');
+      wxCard.className = 'fc-col';
+      wxCard.innerHTML = `
+        <div class="fc-h">${headerName}</div>
+        <div class="fc-sky">${skyCell(day || night)}</div>
+        <div class="fc-band" data-band="day"></div>
+        <div class="fc-hi${warm}">${day && day.temperature != null ? `${day.temperature}°` : '&nbsp;'}</div>
+        <div class="fc-band" data-band="night"></div>
+        <div class="fc-lo${cold}${cardIndex === coldIndex ? ' has-cold-gif' : ''}">${coldGif(cardIndex)}${night && night.temperature != null ? `${night.temperature}°` : '&nbsp;'}</div>`;
+      weatherGrid.appendChild(wxCard);
       card.innerHTML = `
         <div class="fc-h">${headerName}</div>
-        <div class="fc-band" data-band="day"></div>
-        <div class="fc-hi weather-temp${tempHidden}${warm}">${day && day.temperature != null ? `${day.temperature}°` : '&nbsp;'}</div>
+        <div class="fc-band" data-band="daysnow"></div>
         <div class="fc-sd">${isToday && !day ? '&nbsp;' : snowCell(daySnow)}</div>
-        <div class="fc-band" data-band="night"></div>
-        <div class="fc-lo weather-temp${tempHidden}${cold}${cardIndex === coldIndex ? ' has-cold-gif' : ''}">${coldGif(cardIndex)}${night && night.temperature != null ? `${night.temperature}°` : '&nbsp;'}</div>
+        <div class="fc-band" data-band="nightsnow"></div>
         <div class="fc-sn">${snowCell(nightSnow)}</div>
         <div class="fc-band" data-band="daily"></div>
         <div class="fc-daily">${snowCell(dailyVal)}</div>
@@ -1459,18 +1543,20 @@ async function loadForecast() {
     placeSnowGif(grid);
 
     const spread = w => [...w].map(c => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('');
-    const tempsOn = !tempHidden;
-    grid.insertAdjacentHTML('beforeend', [
-      ['day', 'DAYTIME HIGH', 'DAYTIME'],
-      ['night', 'OVERNIGHT LOW', 'OVERNIGHT'],
-    ].map(([band, withTemp, noTemp]) =>
-      `<div class="fc-band-label weather-temp${tempHidden}" data-band="${band}">${spread(withTemp)}</div>` +
-      `<div class="fc-band-label no-temp-only${tempsOn ? ' hidden' : ''}" data-band="${band}">${spread(noTemp)}</div>`
-    ).join('') + (grid.querySelector('.fc-daily') ? `<div class="fc-band-label" data-band="daily">${spread('DAILY TOTAL')}</div>` : '') + (grid.querySelector('.fc-tot') ? `<div class="fc-band-label" data-band="multi">${spread('MULTI-DAY TOTAL')}</div>` : ''));
+    const bandLabel = (band, words, g = grid) => g.querySelector(`.fc-band[data-band="${band}"]`)
+      ? `<div class="fc-band-label" data-band="${band}">${spread(words)}</div>` : '';
+    weatherGrid.insertAdjacentHTML('beforeend',
+      bandLabel('day', 'DAYTIME HIGH', weatherGrid) + bandLabel('night', 'OVERNIGHT LOW', weatherGrid));
+    grid.insertAdjacentHTML('beforeend',
+      bandLabel('daysnow', 'DAYTIME SNOW') +
+      bandLabel('nightsnow', 'OVERNIGHT SNOW') +
+      bandLabel('daily', 'DAILY SNOW TOTAL') +
+      bandLabel('multi', 'MULTI-DAY SNOW TOTAL'));
     slashZeros(grid);
+    slashZeros(weatherGrid);
     placeForecastBands();
   } catch(e) {
-    document.getElementById('forecastGrid').textContent = 'Forecast unavailable';
+    ['forecastGrid', 'weatherGrid'].forEach(id => { document.getElementById(id).textContent = 'Forecast unavailable'; });
   }
 }
 
@@ -1673,7 +1759,7 @@ const clearReserve = id => () => { const el = document.getElementById(id); if (e
 loadStats().finally(clearReserve('secw-snowfall'));
 loadSpecialNotes().finally(clearReserve('secw-specialNotes'));
 loadLifts().finally(clearReserve('secw-lifts'));
-loadForecast().finally(clearReserve('forecastGrid'));
+loadForecast().finally(() => { clearReserve('forecastGrid')(); clearReserve('weatherGrid')(); });
 loadCurrentWeather();
 loadAlerts();
 
@@ -1913,7 +1999,7 @@ loadAlerts();
 
 // Settings
 const conditionsEl = document.getElementById('statsOverlay');
-const forecastCaptionEl = document.querySelector('.forecast-caption');
+const forecastCaptionEl = document.querySelector('#secw-forecast .forecast-caption');
 const forecastGridEl = document.getElementById('forecastGrid');
 
 const groomingBannerEl = document.getElementById('groomingSection');
@@ -1949,12 +2035,7 @@ function applySettings() {
   const overlay = document.getElementById('currentWeatherOverlay');
   overlay.style.display = (showCurrentWeather && overlay.dataset.loaded) ? '' : 'none';
   renderAlerts();
-  document.querySelectorAll('.weather-temp').forEach(el => {
-    el.classList.toggle('hidden', !showWeather);
-  });
-  document.querySelectorAll('.no-temp-only').forEach(el => {
-    el.classList.toggle('hidden', showWeather);
-  });
+  document.getElementById('secw-weather').style.display = showWeather ? '' : 'none';
   const showDaily = document.getElementById('toggleDailyTotals').checked;
   const showMulti = document.getElementById('toggleMultiTotals').checked;
   forecastGridEl.classList.toggle('no-daily', !showDaily);
@@ -1977,7 +2058,7 @@ function applySettings() {
 // Load saved prefs
 const savedConditions = localStorage.getItem('showConditions');
 const savedForecast = localStorage.getItem('showForecast');
-// Temps in the forecast went off by default Dec 23, 2026. The page had saved "on" for everybody, chosen or not, so it is cleared once. After that their own choice is kept.
+// The weather forecast (once the temps in the snow forecast) went off by default Dec 23, 2026. The page had saved "on" for everybody, chosen or not, so it is cleared once. After that their own choice is kept.
 if (!localStorage.getItem('tempsDefaultOff')) {
   localStorage.removeItem('showWeather');
   localStorage.setItem('tempsDefaultOff', '1');
@@ -2731,10 +2812,10 @@ document.getElementById('poseReturnLatest').addEventListener('click', (e) => {
 });
 updatePoseCamButtons();
 
-document.getElementById('noaaForecastLink').addEventListener('click', (e) => {
+['noaaForecastLink', 'noaaWeatherLink'].forEach(id => document.getElementById(id).addEventListener('click', (e) => {
   e.preventDefault();
   openForecastDetail();
-});
+}));
 document.getElementById('forecastDetailClose').addEventListener('click', closeForecastDetail);
 document.getElementById('forecastDetailToast').addEventListener('click', (e) => {
   if (e.target.id === 'forecastDetailToast') closeForecastDetail();
@@ -2935,10 +3016,11 @@ setInterval(refreshLiveCams, 5 * 60 * 1000);
 const SECTION_DEFS = [
   { key: 'specialNotes', wrapId: 'secw-specialNotes', inputId: 'order-specialNotes', settingRowId: 'srow-specialNotes', defaultOrder: 1 },
   { key: 'snowfall',     wrapId: 'secw-snowfall',     inputId: 'order-snowfall',     settingRowId: 'srow-snowfall',     defaultOrder: 2 },
-  { key: 'forecast',     wrapId: 'secw-forecast',     inputId: 'order-forecast',     settingRowId: 'srow-forecast',     defaultOrder: 3 },
-  { key: 'lifts',        wrapId: 'secw-lifts',        inputId: 'order-lifts',        settingRowId: 'srow-lifts',        defaultOrder: 4 },
-  { key: 'webcams',      wrapId: 'secw-webcams',      inputId: 'order-webcams',      settingRowId: 'srow-webcams',      defaultOrder: 5 },
-  { key: 'facebook',     wrapId: 'secw-facebook',     inputId: 'order-facebook',     settingRowId: 'srow-facebook',     defaultOrder: 6 },
+  { key: 'weather',      wrapId: 'secw-weather',      inputId: 'order-weather',      settingRowId: 'srow-weather',      defaultOrder: 3 },
+  { key: 'forecast',     wrapId: 'secw-forecast',     inputId: 'order-forecast',     settingRowId: 'srow-forecast',     defaultOrder: 4 },
+  { key: 'lifts',        wrapId: 'secw-lifts',        inputId: 'order-lifts',        settingRowId: 'srow-lifts',        defaultOrder: 5 },
+  { key: 'webcams',      wrapId: 'secw-webcams',      inputId: 'order-webcams',      settingRowId: 'srow-webcams',      defaultOrder: 6 },
+  { key: 'facebook',     wrapId: 'secw-facebook',     inputId: 'order-facebook',     settingRowId: 'srow-facebook',     defaultOrder: 7 },
 ];
 function applyOrder() {
   SECTION_DEFS.forEach(s => {
@@ -2948,7 +3030,7 @@ function applyOrder() {
     if (el) el.style.order = order;
     const row = document.getElementById(s.settingRowId);
     if (row) row.style.order = order;
-    if (s.key === 'forecast') ['Temps', 'Daily', 'Multi'].forEach(k => { document.getElementById('srow-forecast' + k).style.order = order; });
+    if (s.key === 'forecast') ['Daily', 'Multi'].forEach(k => { document.getElementById('srow-forecast' + k).style.order = order; });
   });
 }
 function saveOrder() {
@@ -2969,6 +3051,12 @@ function isDefaultOrder() {
   try {
     const saved = JSON.parse(localStorage.getItem('sectionOrder'));
     if (!saved) return;
+    // An order saved before the weather had its own section: it goes in right above the snow forecast
+    if (saved.weather === undefined && saved.forecast !== undefined) {
+      const at = saved.forecast;
+      Object.keys(saved).forEach(k => { if (saved[k] >= at) saved[k]++; });
+      saved.weather = at;
+    }
     let hasCustom = false;
     SECTION_DEFS.forEach(s => {
       if (saved[s.key] !== undefined) {
