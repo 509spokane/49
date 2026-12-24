@@ -536,7 +536,7 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   padding: 7px 0;
   border-bottom: 1px solid #e2e8f0;
 }
-.settings-row:last-child { border-bottom: none; }
+.settings-row:last-child, .settings-row:has(+ #orderPanel) { border-bottom: none; }
 .settings-row label {
   font-size: 13px;
   font-weight: 500;
@@ -575,11 +575,9 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 }
 .toggle-switch input:checked + .toggle-slider { background: #64748b; }
 .toggle-switch input:checked + .toggle-slider:before { transform: translateX(44px); }
-/* The switch says what it's doing: Show or Hide (On or Off for the one that isn't a section) */
+/* The switch says what it's doing: Show or Hide */
 .toggle-slider:after { content: 'Hide'; position: absolute; top: 0; bottom: 0; left: 22px; right: 6px; text-align: center; font-size: 12px; font-weight: 700; line-height: 22px; color: #334155; }
 .toggle-switch input:checked + .toggle-slider:after { content: 'Show'; left: 6px; right: 22px; color: #fff; }
-#toggleCustomOrder + .toggle-slider:after { content: 'Off'; }
-#toggleCustomOrder:checked + .toggle-slider:after { content: 'On'; }
 .runs-basin { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #64748b; margin: 10px 0 2px; }
 .runs-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; }
 .runs-list .lift-row { align-items: flex-start; line-height: 1.2; }
@@ -629,20 +627,16 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   .fc-col { font-size: 12px; }
   .fc-col .snow-label { font-size: 10px; }
 }
-.order-input {
-  width: 32px;
-  padding: 2px 4px;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  font-size: 12px;
-  text-align: center;
-  flex-shrink: 0;
-  color: #334155;
-  font-family: inherit;
-  -moz-appearance: textfield;
-}
-.order-input::-webkit-outer-spin-button,
-.order-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.order-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid #e2e8f0; }
+.order-row span { flex: 1; text-align: center; font-size: 15px; font-weight: 600; color: #334155; }
+.order-row.moved { background: #dbeafe; }
+.order-arrow { width: 48px; height: 38px; flex-shrink: 0; padding: 0; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #1e3a8a; cursor: pointer; touch-action: manipulation; }
+.order-arrow svg { display: block; width: 20px; height: 20px; margin: auto; }
+.order-arrow:disabled { visibility: hidden; }
+.order-keep { display: block; width: 100%; margin-top: 14px; padding: 11px; border: none; border-radius: 8px; background: #1e3a8a; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.order-links { display: flex; justify-content: space-between; margin-top: 6px; }
+.order-links button { padding: 8px 2px; border: none; background: none; color: #475569; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.settings-section.ordering > :not(summary):not(#orderPanel) { display: none !important; }
 </style>
 <script>
 // Settings > Text size scales the whole page (text and layout together) so everything stays aligned.
@@ -893,7 +887,6 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   </div>
   <div id="srow-specialNotes" class="settings-row" style="order:1;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-specialNotes" class="order-input" min="1" max="7" value="1" style="display:none;">
       <label for="toggleSpecialNotes" style="cursor:pointer;">Special Notes</label>
     </div>
     <label class="toggle-switch">
@@ -903,7 +896,6 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   </div>
   <div id="srow-snowfall" class="settings-row" style="order:2;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-snowfall" class="order-input" min="1" max="7" value="2" style="display:none;">
       <label for="toggleConditions" style="cursor:pointer;">Snow Conditions</label>
     </div>
     <label class="toggle-switch">
@@ -913,7 +905,6 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   </div>
   <div id="srow-weather" class="settings-row" style="order:3;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-weather" class="order-input" min="1" max="7" value="3" style="display:none;">
       <label for="toggleWeather" style="cursor:pointer;">Weather Forecast</label>
     </div>
     <label class="toggle-switch">
@@ -923,7 +914,6 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   </div>
   <div id="srow-forecast" class="settings-row" style="order:4;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-forecast" class="order-input" min="1" max="7" value="4" style="display:none;">
       <label for="toggleForecast" style="cursor:pointer;">Snow Forecast</label>
     </div>
     <label class="toggle-switch">
@@ -947,7 +937,6 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   </div>
   <div id="srow-lifts" class="settings-row" style="order:5;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-lifts" class="order-input" min="1" max="7" value="5" style="display:none;">
       <label for="toggleGrooming" style="cursor:pointer;">Lift Status</label>
     </div>
     <label class="toggle-switch">
@@ -957,7 +946,6 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   </div>
   <div id="srow-webcams" class="settings-row" style="order:6;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-webcams" class="order-input" min="1" max="7" value="6" style="display:none;">
       <label for="toggleWebcams" style="cursor:pointer;">Webcams</label>
     </div>
     <label class="toggle-switch">
@@ -967,7 +955,6 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   </div>
   <div id="srow-facebook" class="settings-row" style="order:7;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <input type="number" id="order-facebook" class="order-input" min="1" max="7" value="7" style="display:none;">
       <label for="toggleFacebook" style="cursor:pointer;">Facebook Feed</label>
     </div>
     <label class="toggle-switch">
@@ -977,11 +964,8 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   </div>
   </div>
   <div class="settings-row" style="border-top:2px solid #e2e8f0;margin-top:4px;padding-top:11px;">
-    <label for="toggleCustomOrder" style="font-style:italic;color:#64748b;">Change Default Order</label>
-    <label class="toggle-switch">
-      <input type="checkbox" id="toggleCustomOrder">
-      <span class="toggle-slider"></span>
-    </label>
+    <label for="changeOrder">Change Default Order</label>
+    <button type="button" id="changeOrder" style="padding:5px 14px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;font-size:13px;font-weight:600;color:#334155;background:#fff;cursor:pointer;">Change</button>
   </div>
   <div class="settings-row" style="border-top:1px solid #e2e8f0;margin-top:4px;padding-top:11px;">
     <label for="textSizeSelect">Text size</label>
@@ -990,6 +974,11 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
       <option value="large">Large</option>
       <option value="larger">Larger</option>
     </select>
+  </div>
+  <div id="orderPanel" hidden>
+    <div id="orderList"></div>
+    <button type="button" id="orderKeep" class="order-keep">Keep this order</button>
+    <div class="order-links"><button type="button" id="orderCancel">Cancel</button><button type="button" id="orderDefault">Use the default order</button></div>
   </div>
 </details>
 
@@ -3040,101 +3029,94 @@ function refreshLiveCams() {
 refreshLiveCams();
 setInterval(refreshLiveCams, 5 * 60 * 1000);
 
-// Section ordering
+// Section ordering. The list is in the default order.
 const SECTION_DEFS = [
-  { key: 'specialNotes', wrapId: 'secw-specialNotes', inputId: 'order-specialNotes', settingRowId: 'srow-specialNotes', defaultOrder: 1 },
-  { key: 'snowfall',     wrapId: 'secw-snowfall',     inputId: 'order-snowfall',     settingRowId: 'srow-snowfall',     defaultOrder: 2 },
-  { key: 'weather',      wrapId: 'secw-weather',      inputId: 'order-weather',      settingRowId: 'srow-weather',      defaultOrder: 3 },
-  { key: 'forecast',     wrapId: 'secw-forecast',     inputId: 'order-forecast',     settingRowId: 'srow-forecast',     defaultOrder: 4 },
-  { key: 'lifts',        wrapId: 'secw-lifts',        inputId: 'order-lifts',        settingRowId: 'srow-lifts',        defaultOrder: 5 },
-  { key: 'webcams',      wrapId: 'secw-webcams',      inputId: 'order-webcams',      settingRowId: 'srow-webcams',      defaultOrder: 6 },
-  { key: 'facebook',     wrapId: 'secw-facebook',     inputId: 'order-facebook',     settingRowId: 'srow-facebook',     defaultOrder: 7 },
+  { key: 'specialNotes', toggle: 'toggleSpecialNotes' },
+  { key: 'snowfall', toggle: 'toggleConditions' },
+  { key: 'weather', toggle: 'toggleWeather' },
+  { key: 'forecast', toggle: 'toggleForecast' },
+  { key: 'lifts', toggle: 'toggleGrooming' },
+  { key: 'webcams', toggle: 'toggleWebcams' },
+  { key: 'facebook', toggle: 'toggleFacebook' },
 ];
+const DEFAULT_ORDER = SECTION_DEFS.map(s => s.key);
+let sectionOrder = [...DEFAULT_ORDER];
+
 function applyOrder() {
-  SECTION_DEFS.forEach(s => {
-    const input = document.getElementById(s.inputId);
-    const order = input ? (parseInt(input.value) || s.defaultOrder) : s.defaultOrder;
-    const el = document.getElementById(s.wrapId);
-    if (el) el.style.order = order;
-    const row = document.getElementById(s.settingRowId);
-    if (row) row.style.order = order;
-    if (s.key === 'forecast') ['Daily', 'Multi'].forEach(k => { document.getElementById('srow-forecast' + k).style.order = order; });
-  });
-}
-function saveOrder() {
-  const d = {};
-  SECTION_DEFS.forEach(s => {
-    const input = document.getElementById(s.inputId);
-    d[s.key] = input ? (parseInt(input.value) || s.defaultOrder) : s.defaultOrder;
-  });
-  localStorage.setItem('sectionOrder', JSON.stringify(d));
-}
-function isDefaultOrder() {
-  return SECTION_DEFS.every(s => {
-    const input = document.getElementById(s.inputId);
-    return !input || parseInt(input.value) === s.defaultOrder;
+  sectionOrder.forEach((key, i) => {
+    document.getElementById('secw-' + key).style.order = i + 1;
+    document.getElementById('srow-' + key).style.order = i + 1;
+    if (key === 'forecast') ['Daily', 'Multi'].forEach(k => { document.getElementById('srow-forecast' + k).style.order = i + 1; });
   });
 }
 (function loadSavedOrder() {
   try {
-    const saved = JSON.parse(localStorage.getItem('sectionOrder'));
+    const saved = JSON.parse(localStorage.getItem('sectionOrder')); // { section: its place }
     if (!saved) return;
     // An order saved before the weather had its own section: it goes in right above the snow forecast
-    if (saved.weather === undefined && saved.forecast !== undefined) {
-      const at = saved.forecast;
-      Object.keys(saved).forEach(k => { if (saved[k] >= at) saved[k]++; });
-      saved.weather = at;
-    }
-    let hasCustom = false;
-    SECTION_DEFS.forEach(s => {
-      if (saved[s.key] !== undefined) {
-        const input = document.getElementById(s.inputId);
-        if (input) input.value = saved[s.key];
-        if (saved[s.key] !== s.defaultOrder) hasCustom = true;
-      }
-    });
+    if (saved.weather === undefined && saved.forecast !== undefined) saved.weather = saved.forecast - 0.5;
+    const place = key => saved[key] ?? DEFAULT_ORDER.indexOf(key) + 1;
+    sectionOrder.sort((a, b) => place(a) - place(b));
     applyOrder();
-    if (hasCustom) {
-      document.getElementById('toggleCustomOrder').checked = true;
-      document.querySelectorAll('.order-input').forEach(el => el.style.display = '');
-    }
   } catch(e) {}
 })();
-SECTION_DEFS.forEach(s => {
-  const input = document.getElementById(s.inputId);
-  if (!input) return;
-  input.addEventListener('input', () => {
-    const newVal = parseInt(input.value);
-    if (isNaN(newVal)) return;
-    // Bump all other inputs whose value >= newVal
-    SECTION_DEFS.forEach(other => {
-      if (other.inputId === s.inputId) return;
-      const otherInput = document.getElementById(other.inputId);
-      if (!otherInput) return;
-      if (parseInt(otherInput.value) >= newVal) {
-        otherInput.value = parseInt(otherInput.value) + 1;
-      }
-    });
-    applyOrder();
-    saveOrder();
+
+// Changing the order: the settings give way to a list of just the sections being shown, with an up arrow
+// and a down arrow on each. Nothing on the page moves until "Keep this order".
+{
+  const settings = document.querySelector('.settings-section');
+  const panel = document.getElementById('orderPanel');
+  const list = document.getElementById('orderList');
+  const arrow = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  let draft = [];
+
+  const shown = key => document.getElementById(SECTION_DEFS.find(s => s.key === key).toggle).checked;
+  const draw = moved => {
+    const keys = draft.filter(shown);
+    list.innerHTML = keys.map((key, i) => {
+      const name = document.querySelector(`#srow-${key} label`).textContent;
+      return `<div class="order-row${key === moved ? ' moved' : ''}">
+        <button type="button" class="order-arrow" data-key="${key}" data-step="-1" aria-label="Move ${name} up"${i === 0 ? ' disabled' : ''}>${arrow('M12 20V4M5 11l7-7 7 7')}</button>
+        <span>${name}</span>
+        <button type="button" class="order-arrow" data-key="${key}" data-step="1" aria-label="Move ${name} down"${i === keys.length - 1 ? ' disabled' : ''}>${arrow('M12 4v16M5 13l7 7 7-7')}</button>
+      </div>`;
+    }).join('');
+  };
+  const showPanel = on => {
+    settings.classList.toggle('ordering', on);
+    panel.hidden = !on;
+    settings.scrollIntoView({ block: 'nearest' });
+  };
+
+  document.getElementById('changeOrder').addEventListener('click', () => {
+    draft = [...sectionOrder];
+    draw();
+    showPanel(true);
   });
-});
-document.getElementById('toggleCustomOrder').addEventListener('change', function() {
-  if (this.checked) {
-    document.querySelectorAll('.order-input').forEach(el => el.style.display = '');
-  } else {
-    if (!isDefaultOrder()) {
-      if (!confirm('Reset sections to default order?')) { this.checked = true; return; }
-      SECTION_DEFS.forEach(s => {
-        const input = document.getElementById(s.inputId);
-        if (input) input.value = s.defaultOrder;
-      });
-      applyOrder();
-      localStorage.removeItem('sectionOrder');
-    }
-    document.querySelectorAll('.order-input').forEach(el => el.style.display = 'none');
-  }
-});
+  list.addEventListener('click', e => {
+    const btn = e.target.closest('.order-arrow');
+    if (!btn) return;
+    // Trade places with the next section that's being shown; hidden ones stay where they are
+    const { key, step } = btn.dataset;
+    const keys = draft.filter(shown);
+    const other = keys[keys.indexOf(key) + Number(step)];
+    const a = draft.indexOf(key), b = draft.indexOf(other);
+    draft[a] = other;
+    draft[b] = key;
+    draw(key);
+    const again = list.querySelector(`[data-key="${key}"][data-step="${step}"]`);
+    (again.disabled ? list.querySelector(`[data-key="${key}"]:not(:disabled)`) : again).focus({ preventScroll: true });
+  });
+  document.getElementById('orderDefault').addEventListener('click', () => { draft = [...DEFAULT_ORDER]; draw(); });
+  document.getElementById('orderCancel').addEventListener('click', () => showPanel(false));
+  document.getElementById('orderKeep').addEventListener('click', () => {
+    sectionOrder = draft;
+    applyOrder();
+    if (sectionOrder.join() === DEFAULT_ORDER.join()) localStorage.removeItem('sectionOrder');
+    else localStorage.setItem('sectionOrder', JSON.stringify(Object.fromEntries(sectionOrder.map((key, i) => [key, i + 1]))));
+    showPanel(false);
+  });
+}
 </script>
 <!-- The Quarter Monkey bus flies in, lands on a date in the forecast and sits there.
      Touching it makes it blast off, and once it has left the page its link opens.
