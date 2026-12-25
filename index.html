@@ -596,7 +596,7 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .lifts .lift-name { font-size: 13.5px; font-weight: 700; }
 .lifts .lift-num, .lifts .lift-name { color: #15803d; }
 .lifts .closed .lift-num, .lifts .closed .lift-name { color: #dc2626; }
-.lifts .closed .lift-name { text-decoration: line-through; text-decoration-thickness: 2px; }
+.lifts .closed .lift-num, .lifts .closed .lift-name { text-decoration: line-through; text-decoration-thickness: 2px; }
 .text-big .lifts .lift { gap: 5px; font-size: 11px; }
 .text-big .lifts .lift-name { font-size: 12.5px; }
 .text-big .lifts .lift-num { font-size: 21px; }
@@ -2146,10 +2146,10 @@ if (!localStorage.getItem('forecastsTurnedOn')) {
 }
 const savedForecast = localStorage.getItem('showForecast');
 const savedWeather = localStorage.getItem('showWeather');
-// The trail map arrived Dec 20, 2026: Lifts & Runs comes on once for everybody, even if they had it off. After that their own choice is kept.
-if (!localStorage.getItem('trailMapTurnedOn')) {
+// The list of lifts arrived Dec 24, 2026 (the trail map on Dec 20): Lifts & Runs comes on once for everybody, even if they had it off. After that their own choice is kept.
+if (!localStorage.getItem('liftsTurnedOn')) {
   localStorage.removeItem('showGrooming');
-  localStorage.setItem('trailMapTurnedOn', '1');
+  localStorage.setItem('liftsTurnedOn', '1');
 }
 const savedGrooming = localStorage.getItem('showGrooming');
 const savedCurrentWeather = localStorage.getItem('showCurrentWeather');
