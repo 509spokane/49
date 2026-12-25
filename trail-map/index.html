@@ -18,11 +18,11 @@ main{max-width:560px;margin:0;padding:4px 0 6px}
 .dim{opacity:.55}
 #hl{visibility:hidden}
 .key{font-size:calc(14px*var(--t,1));color:#475569;margin:8px 0 6px}
-#hint{display:block;margin-bottom:8px}
-#legend{display:inline-block;max-width:100%;padding:6px 8px;border-radius:10px;background:#dcebf6}
-#legend svg{display:block;width:calc(290px*var(--t,1));max-width:100%}
+#hint{display:block;margin-bottom:5px}
+#legend{display:inline-block;max-width:100%;padding:4px 6px;border-radius:8px;background:#dcebf6}
+#legend svg{display:block;width:calc(250px*var(--t,1));max-width:100%}
 #legend path{fill:none;stroke-linecap:round}
-#legend text{font:700 15px Arial,Helvetica,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+#legend text{font:700 13px Arial,Helvetica,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
 #none,#also{font-size:calc(16px*var(--t,1));color:#475569}#none:not(:empty),#also:not(:empty){margin:6px 0}
 .credit{font-size:calc(14px*var(--t,1));color:#64748b;margin:6px 0 0}
 </style></head><body><main>
@@ -131,17 +131,16 @@ $('view').onclick = e => zoom(!$('view').classList.contains('in'), e);
 // No color means faded gray. The widths are the map's own, at the size it opens on a phone.
 function drawKey(rows) {
   $('legend').innerHTML = '';
-  rows.forEach(([name, color, striped], i) => {
-    const svg = el('svg'), g = el('g'), run = el('path'), t = el('text'), tp = el('textPath'), W = striped ? 6.1 : color ? 4.5 : 2;
-    svg.setAttribute('viewBox', '0 0 290 30');
-    run.id = 'keyrun' + i; run.setAttribute('d', 'M8,19 C80,5 190,28 282,11');
-    tp.setAttribute('href', '#' + run.id); tp.setAttribute('startOffset', '50%'); tp.textContent = name;
-    t.setAttribute('dy', '5.3'); t.style.fill = color || '#4b5563'; t.append(tp);
+  rows.forEach(([name, color, striped]) => {
+    const svg = el('svg'), g = el('g'), run = el('path'), t = el('text'), W = striped ? 6.1 : color ? 4.5 : 2;
+    svg.setAttribute('viewBox', '0 0 250 18');
+    run.setAttribute('d', 'M6,9 H244');
+    t.setAttribute('x', '125'); t.setAttribute('y', '13.6'); t.style.fill = color || '#4b5563'; t.textContent = name;
     if (!color) g.setAttribute('opacity', '.65');
     g.append(run, t); svg.append(g); $('legend').append(svg);
     // The line stops for the name, the way it does on the map
     const L = run.getTotalLength(), gap = t.getComputedTextLength() + 18, dash = `${(L - gap) / 2} ${gap} ${L}`;
-    const line = (stroke, width) => { const q = run.cloneNode(); q.removeAttribute('id'); q.setAttribute('style', `stroke:${stroke};stroke-width:${width};stroke-dasharray:${dash}`); t.before(q); };
+    const line = (stroke, width) => { const q = run.cloneNode(); q.setAttribute('style', `stroke:${stroke};stroke-width:${width};stroke-dasharray:${dash}`); t.before(q); };
     line('#fff', W + 3.3); line(color || '#4b5563', W); if (striped) line('#fff', W * .34);
     run.style.stroke = 'none';
   });

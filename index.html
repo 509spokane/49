@@ -390,18 +390,17 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .fc-sky span { font-size: 11px; font-weight: 600; line-height: 1.1; color: #334155; white-space: normal; }
 .fc-col > .fc-band[data-band="daily"], .fc-band-label[data-band="daily"] { background: #2b4b9f; }
 .fc-col > .fc-band[data-band="multi"], .fc-band-label[data-band="multi"] { background: #12225a; }
+.fc-col > .fc-hi, .fc-col > .fc-lo { height: 34px; font-size: 20px; }
 .fc-col > .fc-hi { background: #fefce8; color: #92400e; font-weight: 600; border-top: none; }
 .fc-col > .fc-lo { background: #f1f5f9; color: #334155; font-weight: 600; border-top: none; }
-.fc-col > .fc-tot { height: 48px; flex-direction: column; justify-content: flex-start; gap: 1px; background: #dde4ed; color: #1e293b; }
-.fc-col > .fc-daily { height: 66px; flex-direction: column; justify-content: flex-start; padding-top: 5px; background: #dde4ed; border-top: none; }
+.fc-col > .fc-tot { height: 50px; flex-direction: column; justify-content: flex-start; gap: 1px; background: #dde4ed; color: #1e293b; }
+.fc-col > .fc-daily { height: 70px; flex-direction: column; justify-content: flex-start; padding-top: 5px; background: #dde4ed; border-top: none; }
 /* The day and night amounts that add up to the total under them */
-.fc-part { height: 16px; font-size: 12px; font-weight: 500; line-height: 16px; color: #475569; }
-.fc-daily-val { display: flex; align-items: center; height: 20px; margin-top: 3px; }
-.text-big .fc-part { font-size: 10.5px; letter-spacing: -0.2px; }
+.fc-part { height: 16px; font-size: var(--part-size, 12px); font-weight: 500; line-height: 16px; color: #475569; }
+.fc-daily-val { display: flex; align-items: center; height: 24px; margin-top: 3px; }
 .forecast-grid:not(.snow-days) .fc-col > .fc-daily { height: 30px; }
-/* Every snow number looks the same, whichever row it's in */
-.fc-col > .fc-daily, .fc-col > .fc-tot { color: #1e293b; font-size: 14px; font-weight: 700; }
-.text-big .fc-col > .fc-daily, .text-big .fc-col > .fc-tot { font-size: 12px; }
+/* Every snow total looks the same, whichever row it's in. fitForecastCells picks the biggest size that fits them all. */
+.fc-col > .fc-daily, .fc-col > .fc-tot { color: #1e293b; font-size: var(--snow-size, 14px); font-weight: 700; }
 .fc-col > :last-child { border-radius: 0 0 6px 6px; }
 /* Settings: Daily Snow Totals, Multi-day Snow Totals */
 .no-daily .fc-daily-val, .no-daily .total-word, .no-multi .fc-tot, .no-multi [data-band="multi"] { display: none !important; }
@@ -412,15 +411,13 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .fc-tot-label { align-self: stretch; box-sizing: border-box; margin-bottom: 3px; padding: 3px 0; background: #cbd5e1; color: #111; font-size: 10px; font-weight: 700; line-height: 1.2; letter-spacing: 0; }
 /* A day with no total keeps the bar: its text is invisible, so the bar matches the others' height */
 .fc-tot-label.blank { color: transparent; user-select: none; }
-/* When a cell's text is wider than its cell (bigger Text size, narrow phone), fitForecastCells
-   stacks the snow icon under each amount; tight also shrinks the text. */
-.forecast-grid.measuring .mb-wrap { display: none; }
-.forecast-grid.stacked:not(.no-daily) .fc-col > .fc-daily { height: 80px; }
-.forecast-grid.stacked .fc-daily-val { height: 34px; flex-direction: column; line-height: 1.1; }
-.forecast-grid.tight .fc-col { font-size: 13px; }
-.forecast-grid.tight .fc-col > .fc-daily, .forecast-grid.tight .fc-col > .fc-tot { font-size: 12px; }
-.forecast-grid.tight .fc-part { font-size: 10px; letter-spacing: -0.3px; }
-.forecast-grid.tight .fc-col .snow-label, .forecast-grid.tight .fc-tot-label { font-size: 9px; }
+/* When the totals are wide, fitForecastCells gives them the room of the snowflakes beside them (the ones under the
+   day names stay), and a GIF that was in a cell hangs under the table's corner */
+.forecast-grid.no-flakes .fc-daily-val .snow-icon, .forecast-grid.no-flakes .fc-tot-val .snow-icon { display: none; }
+.forecast-grid.no-flakes .fc-daily, .forecast-grid.no-flakes .fc-tot { position: relative; }
+.forecast-grid.no-flakes .mb-slot.in-cell { position: absolute; top: calc(100% + 1px); right: 2px; }
+.forecast-grid.no-flakes .mb-slot.in-cell .mb-gif { width: 36px !important; height: 36px !important; margin: 0; }
+.forecast-grid.tight .fc-tot-label { font-size: 9px; }
 /* Band words span from the right edge of the first day to the left edge of the last */
 .fc-band-label { position: absolute; display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 2px; box-sizing: border-box; color: #fff; font-size: 10px; font-weight: 700; line-height: 1; pointer-events: none; }
 /* DM Sans has no slashed-zero glyph, so draw the slash over the 0 */
@@ -445,7 +442,6 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .gif-left .mb-gif { top: auto; bottom: 0; left: auto; right: calc(100% - 4px); }
 .fc-col > .fc-lo.has-cold-gif { padding-right: 4px; }
 .cold-gif { flex: 0 1 44px; width: 44px; min-width: 0; height: 32px; object-fit: contain; object-position: right bottom; align-self: flex-end; margin-right: 2px; }
-.forecast-grid.measuring .cold-gif { display: none; }
 .mb-gif[src$="shocked.jpg"] { filter: brightness(1.6); }
 .mb-gif[src$="peanuts.gif"] { transform: scaleX(-1); }
 /* Snow-groomer driving the N in NORTH on the header.
@@ -1106,16 +1102,21 @@ function slashZeros(root) {
 }
 
 function fitForecastCells(grid) {
-  const overflowing = () => {
-    grid.classList.add('measuring');
-    const over = [...grid.querySelectorAll('.fc-col > div, .fc-tot-label')].some(el => el.scrollWidth > el.clientWidth + 1);
-    grid.classList.remove('measuring');
-    return over;
+  const fits = sel => [...grid.querySelectorAll(sel)].every(el => el.offsetWidth <= el.closest('.fc-col').clientWidth - 2);
+  // The biggest size, in half pixels, at which every one of them fits its column
+  const biggest = (name, sel, from, to) => {
+    let px = from;
+    do grid.style.setProperty(name, px + 'px'); while (!fits(sel) && (px -= 0.5) >= to);
+    return px >= to;
   };
-  grid.classList.remove('stacked', 'tight');
-  if (!overflowing()) return;
-  grid.classList.add('stacked');
-  if (overflowing()) grid.classList.add('tight');
+  grid.classList.remove('no-flakes', 'tight');
+  biggest('--part-size', '.fc-part', 14, 9.5);
+  // Big ranges (14–26") leave no room for anything beside them, so the number gets the whole cell
+  if (!biggest('--snow-size', '.fc-daily-val, .fc-tot-val', 20, 16)) {
+    grid.classList.add('no-flakes');
+    biggest('--snow-size', '.fc-daily-val, .fc-tot-val', 20, 10);
+  }
+  if (!fits('.fc-tot-label')) grid.classList.add('tight');
 }
 
 // The GIF goes on the biggest snow amount showing; a tie goes to the multi-day total, then the daily one, then the later day
@@ -1171,6 +1172,7 @@ function placeBandsIn(grid) {
   });
 }
 window.addEventListener('resize', placeForecastBands);
+if (document.fonts) document.fonts.ready.then(() => placeForecastBands());   // the sizes depend on the real font's widths
 
 const snowIcon = '<svg class="snow-icon" viewBox="0 0 24 24" role="img" aria-label="snow"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 3.5l3 3 3-3M9 20.5l3-3 3 3M2.8 11l4.1-1.1L5.8 5.8M21.2 13l-4.1 1.1 1.1 4.1M21.2 11l-4.1-1.1 1.1-4.1M2.8 13l4.1 1.1-1.1 4.1"/></svg>';
 function randomSnowGif() {
@@ -1707,7 +1709,7 @@ function loadTrailMap() {
   let drawn = false;
   list.style.display = 'none';
   const f = document.createElement('iframe');
-  f.title = 'Trail map of open runs'; f.loading = 'lazy'; f.src = 'trail-map/index.html?v=8';
+  f.title = 'Trail map of open runs'; f.loading = 'lazy'; f.src = 'trail-map/index.html?v=9';
   f.style.cssText = 'display:block;width:100%;max-width:560px;height:1px;border:0;';
   // iPhone Safari draws what's inside a frame too wide when the page is enlarged by Text size, so the
   // enlarging is undone here and the map page enlarges its own words instead.
