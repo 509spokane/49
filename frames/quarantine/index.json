@@ -1994,5 +1994,12 @@
     "time": "18-41",
     "reason": "JPEG integrity check failed",
     "quarantined_at": "2026-12-25T18:41:31Z"
+  },
+  {
+    "date": "2026-12-25",
+    "cam": "sunrise",
+    "time": "18-42",
+    "reason": "JPEG integrity check failed",
+    "quarantined_at": "2026-12-25T18:42:18Z"
   }
 ]
