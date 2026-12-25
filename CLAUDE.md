@@ -4,7 +4,7 @@ Personal site for the 49 Degrees North ski area (Chewelah, WA). Hosted on GitHub
 Live: https://509spokane.github.io/49/ — no build step; every push to `main` redeploys in ~1–2 minutes.
 
 ## Pages
-- `index.html` — the main page (single file: HTML + CSS + JS). Sections: Special Notes, Latest Snowfall, NOAA Snow Forecast, Lift Status, webcams (Lodge, Summit, Chair 5), Facebook feed, Settings.
+- `index.html` — the main page (single file: HTML + CSS + JS). Sections: Special Notes, Latest Snowfall, Weather Forecast, Snow Forecast, Open Lifts, Open Runs (trail map), webcams (Lodge, Summit, Chair 5), Facebook feed, Settings.
 - `opening-days.html` — opening-day history 2000–2025 (chart + table). Data is the `SEASONS` array in the file; SkiCentral (skicentral.com/49degreesnorth.html) is the main source. Linked from the home page ("When will opening day arrive?").
 - `snowtrack.html` — unlinked forecast-accuracy page (reads `snowtrack/data.json`).
 - `admin.html` — frame browser/deleter and "Possibly Corrupted" (quarantine) review; uses a GitHub PAT stored in the browser's localStorage.
@@ -29,8 +29,9 @@ The "Multiple days" timelapse picks the frame closest to 20:00 UTC (≈ noon Pac
 
 ## Front-end details worth knowing
 - Forecast table ("layout C"): columns per day with gray bands spelling DAYTIME HIGH / OVERNIGHT LOW across the days (positioned by `placeForecastBands()` using offset* values). The snow forecast is its own table: each day's Day and Night amounts sit in small text above its daily total (`.fc-part`, `.fc-daily-val`), then a multi-day total row; the Daily Snow Totals setting hides only the total. Weekday names come from each period's start time, not NOAA's holiday names. Big-snow GIF/image (`snow_gifs/`, random pick) shows at ≥5" on a day or night cell, or Latest Snowfall 12 h ≥5".
+- A phone turned sideways enlarges the whole page: `applyPageZoom()` lays it out `SIDEWAYS_WIDTH` (520) wide and zooms that to fill the screen, times the Text size setting (`pageZoom`, also the CSS variable `--page-zoom`; anything sized in vh/vw divides by it). The trail map is told by message (`textZoom`, `sideways`). iPhone Safari reports a turn before its width settles, so the fit is repeated for 900 ms.
 - Zeros are drawn slashed with the `.z0` CSS overlay (`slashZeros()`), since DM Sans has no slashed zero.
-- "As of" labels: Latest Snowfall and Special Notes use the resort report's Last updated time (red when not today). NOAA Snow Forecast and Lift Status still show page-load time.
+- "As of" labels: Latest Snowfall, Special Notes and Open Lifts use the resort report's Last updated time (red when not today). The forecasts and Open Runs still show page-load time.
 - Timelapse: one "▶ Timelapse" button → popup with "Last 48 hours" (every frame) or "Multiple days" (noon frame, date range); each has its own seconds-per-image (default 0.25). During playback, "⚙ Timelapse settings" pauses and reopens the popup.
 - Settings: "Show These Sections" toggles + optional custom order; Text size (Normal / Large 1.12 / Larger 1.25) implemented as CSS `zoom` on `<html>` plus a `text-big` class (stacks "As of" lines under titles). Normal must look exactly like the default design.
 - Failed webcam images show a one-line "Name – Current image not available" notice.
@@ -44,6 +45,6 @@ The "Multiple days" timelapse picks the frame closest to 20:00 UTC (≈ noon Pac
 
 ## Open ideas / pending
 - Date Special Notes by when the message first appeared (track a fingerprint of the full message + first-seen time server-side) — proposed, not built.
-- Show NOAA's real issue time (`creationDate` in the MapClick JSON) and Lift Status's real Last updated time — offered, not built.
+- Show NOAA's real issue time (`creationDate` in the MapClick JSON) and Open Runs' real Last updated time — offered, not built.
 - Decide how to label the hidden snow-totals row.
 - Repo size: history was purged of old images (Oct 2026), but GitHub still counts 25 old pull-request refs; GitHub Support can remove them.

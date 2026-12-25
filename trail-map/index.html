@@ -4,6 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;overflow-x:hidden;background:#fff;color:#0f172a;font-family:'DM Sans',system-ui,sans-serif}
 main{max-width:560px;margin:0;padding:4px 0 6px}
 .count{font-size:calc(16px*var(--t,1));font-weight:700;color:#334155;margin:0 0 8px}
@@ -13,21 +14,37 @@ main{max-width:560px;margin:0;padding:4px 0 6px}
 #view.in{cursor:zoom-out}
 #view{max-width:560px}
 #view svg{display:block;width:100%}
+.sideways main,.sideways #view{max-width:none}
 .dim{opacity:.55}
 #hl{visibility:hidden}
-.key{display:flex;gap:16px;align-items:center;font-size:calc(14px*var(--t,1));color:#475569;margin:8px 0 6px;flex-wrap:wrap}
+.key{font-size:calc(14px*var(--t,1));color:#475569;margin:8px 0 6px}
+#hint{display:block;margin-bottom:8px}
+#legend{display:inline-block;max-width:100%;padding:6px 8px;border-radius:10px;background:#dcebf6}
+#legend svg{display:block;width:calc(290px*var(--t,1));max-width:100%}
+#legend path{fill:none;stroke-linecap:round}
+#legend text{font:700 15px Arial,Helvetica,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
 #none,#also{font-size:calc(16px*var(--t,1));color:#475569}#none:not(:empty),#also:not(:empty){margin:6px 0}
 .credit{font-size:calc(14px*var(--t,1));color:#64748b;margin:6px 0 0}
 </style></head><body><main>
 <div class="count" id="count"></div>
 <div id="view"><svg id="map" xmlns="http://www.w3.org/2000/svg"><image href="map.webp?v=2" width="1097" height="664.3"/><linearGradient id="haze" gradientUnits="userSpaceOnUse" x1="0" y1="190" x2="0" y2="340"><stop offset="0" stop-color="#e3eefa" stop-opacity="0"/><stop offset="1" stop-color="#e3eefa" stop-opacity=".5"/></linearGradient><linearGradient id="hazeCentral" gradientUnits="userSpaceOnUse" x1="0" y1="80" x2="0" y2="530"><stop offset="0" stop-color="#e3eefa" stop-opacity=".42"/><stop offset=".44" stop-color="#e3eefa" stop-opacity=".46"/><stop offset=".62" stop-color="#e3eefa" stop-opacity=".57"/><stop offset="1" stop-color="#e3eefa" stop-opacity=".57"/></linearGradient><rect id="fade" width="1097" height="664.3" fill="url(#haze)" pointer-events="none"/><polygon id="far" fill="#f1f6fc" opacity=".72" pointer-events="none" points="0,0 553,0 553,94 531,104 508,113 485,121 462,128 438,134 414,140 391,147 369,157 346,167 324,175 300,183 277,190 254,198 230,205 206,210 183,217 160,223 136,228 112,234 89,243 66,252 44,261 22,271 0,282"/><polygon id="farWest" fill="#f1f6fc" opacity=".72" pointer-events="none" points="613,0 613,91 659,98 704,107 748,117 791,134 834,150 878,163 923,173 967,166 1011,155 1056,143 1070,146 1097,156 1097,0"/><g id="hl"></g><g id="labels"></g></svg></div>
-<div class="key"><span id="legend">Bold runs are open, gray are closed</span><span id="hint">Tap the map to zoom in</span></div>
+<div class="key"><span id="hint">Tap the map to zoom in</span><div id="legend"></div></div>
 <div id="also"></div>
 <p class="credit">Trail map by <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" rel="noopener">49 Degrees North</a></p>
 </main>
 <script>
 // The home page's Text size setting enlarges the words here, never the map
-const textSize = () => document.documentElement.style.setProperty('--t', { large: 1.12, larger: 1.25 }[localStorage.getItem('textSize')] || 1);
+let sideways = false, told = 0;
+const textSize = () => document.documentElement.style.setProperty('--t', told || { large: 1.12, larger: 1.25 }[localStorage.getItem('textSize')] || 1);
+// On a phone turned sideways the home page asks for bigger words and a map window as wide as the screen
+addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || !e.data.textZoom) return;
+  told = e.data.textZoom; textSize();
+  if (sideways === !!e.data.sideways) return;
+  sideways = !!e.data.sideways;
+  document.body.classList.toggle('sideways', sideways);
+  if (runs.length) { zoom(false); showOpenSide(); }
+});
 textSize(); addEventListener('storage', textSize);
 // The whole mountain as one picture, swiped sideways: x, y, width, height of the part shown
 const BOX = [5, 80, 1075, 433];
@@ -36,7 +53,7 @@ const OPEN_AT = 432;       // the map's x at the left edge when it opens: Silver
 const BASINS = [['SUNRISE BASIN', 'Sunrise'], ['CENTRAL BASIN', 'Central'], ['WEST BASIN', 'West']];
 // Their list's name → their map's name, where the two differ
 const ALIAS = { cherub:'cherhub', cysgladesupper:'uppercysglades', cysgladeslower:'lowercysglades', benandrusway:'benandrasway',
-  goldpanalley:'uppergoldpanalley', ridge:'huckleberryridge' };
+  goldpanalley:'uppergoldpanalley', ridge:'huckleberryridge', upperpeacemaker:'upper', lowerpeacemaker:'lower' };
 // One shape on the map, two entries in the list
 const SPLIT = { alpinesteel:'tinstar_', gunslinger:'gunslinger', tinstar:'tinstar', angelheart:'angelheart' };
 const OPEN_BLUE = '#0033e0', CLOSED_RED = '#d61f1f', LIFT_GOLD = '#a87400';
@@ -81,13 +98,14 @@ function show(flip = false) {
     $('count').append(b);
   }
   const off = list.filter(r => r.offMap);
-  $('also').textContent = off.length ? 'Also ' + word + ': ' + off.map(r => r.name).join(', ') : '';
-  if (!flip) { zoom(false); $('view').scrollLeft = (OPEN_AT - BOX[0]) / BOX[2] * $('map').getBoundingClientRect().width; }
+  $('also').textContent = off.length ? (flip ? 'Closed' : 'Open') + ' but not on the map: ' + off.map(r => r.name).join(', ') : '';
+  if (!flip) { zoom(false); showOpenSide(); }
 }
+function showOpenSide() { $('view').scrollLeft = (OPEN_AT - BOX[0]) / BOX[2] * $('map').getBoundingClientRect().width; }
 function zoom(inn, e) {
   const v = $('view'), m = $('map'), r = m.getBoundingClientRect();
   const fx = e ? (e.clientX - r.left) / r.width : 0, fy = e ? (e.clientY - r.top) / r.height : 0;
-  v.style.height = inn ? v.clientHeight + 'px' : ''; m.style.width = 100 * WIDE * (inn ? 2 : 1) + '%'; v.classList.toggle('in', inn);
+  v.style.height = inn ? v.clientHeight + 'px' : ''; m.style.width = sideways ? 560 * WIDE * (inn ? 2 : 1) + 'px' : 100 * WIDE * (inn ? 2 : 1) + '%'; v.classList.toggle('in', inn);
   if (e) { const n = m.getBoundingClientRect(); v.scrollLeft = fx * n.width - v.clientWidth / 2; v.scrollTop = fy * n.height - v.clientHeight / 2; }
   $('hint').textContent = inn ? 'Drag to move, tap to zoom out' : 'Swipe sideways for more, tap to zoom in';
 }
@@ -109,11 +127,30 @@ $('view').onclick = e => zoom(!$('view').classList.contains('in'), e);
   }
 })();
 
+// The key under the map: a line for each kind of run, drawn as that kind looks on the map, with what it means as its name.
+// No color means faded gray. The widths are the map's own, at the size it opens on a phone.
+function drawKey(rows) {
+  $('legend').innerHTML = '';
+  rows.forEach(([name, color, striped], i) => {
+    const svg = el('svg'), g = el('g'), run = el('path'), t = el('text'), tp = el('textPath'), W = striped ? 6.1 : color ? 4.5 : 2;
+    svg.setAttribute('viewBox', '0 0 290 30');
+    run.id = 'keyrun' + i; run.setAttribute('d', 'M8,19 C80,5 190,28 282,11');
+    tp.setAttribute('href', '#' + run.id); tp.setAttribute('startOffset', '50%'); tp.textContent = name;
+    t.setAttribute('dy', '5.3'); t.style.fill = color || '#4b5563'; t.append(tp);
+    if (!color) g.setAttribute('opacity', '.65');
+    g.append(run, t); svg.append(g); $('legend').append(svg);
+    // The line stops for the name, the way it does on the map
+    const L = run.getTotalLength(), gap = t.getComputedTextLength() + 18, dash = `${(L - gap) / 2} ${gap} ${L}`;
+    const line = (stroke, width) => { const q = run.cloneNode(); q.removeAttribute('id'); q.setAttribute('style', `stroke:${stroke};stroke-width:${width};stroke-dasharray:${dash}`); t.before(q); };
+    line('#fff', W + 3.3); line(color || '#4b5563', W); if (striped) line('#fff', W * .34);
+    run.style.stroke = 'none';
+  });
+}
+
 // Draw the runs. flip: on a day when most runs are open, the closed ones are drawn bold (in red) and the open ones gray
 function paint(flip) {
   const shown = r => flip ? r.status === 'Closed' : r.status !== 'Closed';
   $('labels').innerHTML = ''; $('hl').innerHTML = ''; $('edge')?.remove();
-  $('legend').textContent = flip ? 'Red runs are closed, gray are open' : 'Bold runs are open, gray are closed';
   const doc = new DOMParser().parseFromString(labelsText, 'image/svg+xml').documentElement;
   $('labels').append(...[...doc.childNodes].map(n => document.importNode(n, true)));
   // Lifts are dark gold, not 49 North's red, so they never read as runs (and stay clear of the red closed runs)
@@ -128,6 +165,9 @@ function paint(flip) {
     if (!shown(r)) continue;
     const k = ALIAS[key(r.name)] || key(r.name); openLabels.add(k.replace(/(upper|lower)$/, '')).add(k);
   }
+  // Upper and Lower Peacemaker join, and the stretch below, which has the name on it, is open if either one is
+  const peace = runs.filter(r => /^(upper|lower)peacemaker$/.test(key(r.name))), peaceOpen = peace.filter(r => r.status !== 'Closed');
+  if (peace.length && flip === !peaceOpen.length) openLabels.add('peacemaker');
   // Fade the printed names of closed runs so the open ones stand out
   for (const id of ['Most_difficult', 'More_difficult', 'Easy']) for (const g of $('labels').querySelector('#' + id).children) {
     let k = key(g.id.replace(/_x27_/g, '').replace(/_x34_/g, '4').replace(/_\d_$/, ''));
@@ -189,6 +229,7 @@ function paint(flip) {
   }
   // Groomed runs get a wider line, with a white stripe down the middle like corduroy
   const groomed = new Set(runs.filter(r => r.groomed && !flip).map(r => { const k = ALIAS[key(r.name)] || key(r.name); return SPLIT[k.replace(/(upper|lower)$/, '')] ? k.replace(/(upper|lower)$/, '') : k; }));
+  if (!flip && peaceOpen.length && peaceOpen.every(r => r.groomed)) groomed.add('peacemaker');
   const isLine = c => c.fill === 'none' && c.stroke !== 'none' && c.opacity === '1' && Math.min(...c.stroke.match(/\d+/g).slice(0, 3)) <= 235;
   const stripes = [];
   for (const g of $('labels').querySelectorAll('.bold')) {
@@ -199,7 +240,8 @@ function paint(flip) {
       e.style.strokeWidth = w; stripes.push([e, q, w * .34]);
     }
   }
-  if (stripes.length) $('legend').textContent = 'Bold is open, striped is groomed, gray is closed';
+  drawKey(flip ? [['Red is closed', CLOSED_RED], ['Gray is open']]
+    : [['Bold is open', OPEN_BLUE], ...(stripes.length ? [['Striped is groomed', OPEN_BLUE, true]] : []), ['Gray is closed']]);
   // A white edge under every open line
   const edge = el('g'); edge.id = 'edge'; $('labels').before(edge);
   for (const e of $('labels').querySelectorAll('.bold path,.bold line,.bold polyline')) {

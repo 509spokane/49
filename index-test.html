@@ -9,6 +9,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+/* Stop iPhone Safari enlarging some of the text by itself on a sideways phone; applyPageZoom enlarges all of it */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0;
   font-family: 'DM Sans', sans-serif;
@@ -113,14 +115,14 @@ body {
   transform-origin: center center;
   width: auto !important;
   height: auto !important;
-  max-width: 100vh;
-  max-height: 100vw;
+  max-width: calc(100vh / var(--page-zoom, 1));
+  max-height: calc(100vw / var(--page-zoom, 1));
 }
 @media (orientation: landscape) {
   #lodgeAnimationContainer.fullscreen > img {
     transform: translate(-50%, -50%);
-    max-width: 100vw;
-    max-height: 100vh;
+    max-width: calc(100vw / var(--page-zoom, 1));
+    max-height: calc(100vh / var(--page-zoom, 1));
   }
 }
 /* Back button rotates with the image so it reads the right way to the viewer. */
@@ -267,6 +269,7 @@ body {
 #forecastGrid.reserving { min-height: 190px; }
 #weatherGrid.reserving { min-height: 180px; }
 #secw-lifts.reserving { min-height: 185px; }
+#secw-runs.reserving { min-height: 185px; }
 #specialNotesDismissedHint {
   display: none;
   font-size: 11px;
@@ -588,8 +591,6 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 .toggle-slider:after { content: 'Hide'; position: absolute; top: 0; bottom: 0; left: 22px; right: 6px; text-align: center; font-size: 12px; font-weight: 700; line-height: 22px; color: #334155; }
 .toggle-switch input:checked + .toggle-slider:after { content: 'Show'; left: 6px; right: 22px; color: #fff; }
 /* Lifts: green number and name when running, red when closed */
-.lifts-head { margin: 2px 0 0; font-size: 14px; font-weight: 700; color: #111; }
-.lifts-report { font-size: 13px; font-weight: 500; }
 .lifts { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 9px 8px; margin: 8px 0 12px; }
 .lifts .lift { display: flex; align-items: center; gap: 7px; font-size: 12px; line-height: 1.2; color: #64748b; white-space: nowrap; }
 .lifts .lift:first-child { grid-column: 1 / -1; justify-self: center; }
@@ -666,7 +667,20 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 </style>
 <script>
 // Settings > Text size scales the whole page (text and layout together) so everything stays aligned.
-(function () { const z = { large: 1.12, larger: 1.25 }[localStorage.getItem('textSize')]; if (z) { document.documentElement.style.zoom = z; document.documentElement.classList.add('text-big'); } })();
+// A phone turned sideways scales it further: the page is laid out SIDEWAYS_WIDTH wide and enlarged to fill the screen.
+const TEXT_ZOOM = { normal: 1, large: 1.12, larger: 1.25 };
+const SIDEWAYS_WIDTH = 520;
+const phoneSideways = matchMedia('(orientation: landscape) and (max-height: 500px) and (min-width: 560px) and (pointer: coarse)');
+let pageZoom = 1;
+function applyPageZoom() {
+  const own = TEXT_ZOOM[localStorage.getItem('textSize')] || 1, root = document.documentElement;
+  pageZoom = own * (phoneSideways.matches ? innerWidth / SIDEWAYS_WIDTH : 1);
+  root.style.zoom = pageZoom === 1 ? '' : pageZoom;
+  root.style.setProperty('--page-zoom', pageZoom);
+  // text-big squeezes the tables to fit an upright phone; sideways there is room without it
+  root.classList.toggle('text-big', own !== 1 && !phoneSideways.matches);
+}
+applyPageZoom();
 </script>
 </head>
 <body>
@@ -748,10 +762,19 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
 <!-- Lift Status -->
 <div id="groomingSection" style="display:none;margin:0 10px 10px;">
   <div style="margin-bottom:6px;">
-    <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" class="sec-hdr" style="text-decoration:none;">Lifts &amp; Runs<span class="sec-src">Source</span></a>
+    <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" class="sec-hdr" style="text-decoration:none;">Open Lifts<span class="sec-src">Source</span></a>
     <span id="liftsAsOf" class="sec-asof"></span>
   </div>
   <div id="liftsGrid" style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:2px 12px;"><span style="font-size:12px;color:#94a3b8;">Loading...</span></div>
+</div>
+</div>
+
+<div id="secw-runs" class="reserving">
+<div id="runsSection" style="display:none;margin:0 10px 10px;">
+  <div style="margin-bottom:6px;">
+    <a href="https://www.ski49n.com/mountain-info/trail-status" target="_blank" class="sec-hdr" style="text-decoration:none;">Open Runs<span class="sec-src">Source</span></a>
+    <span id="runsAsOf" class="sec-asof"></span>
+  </div>
   <div id="newRuns" class="new-runs" hidden></div>
   <div id="trailMap"></div>
   <div id="runsGrid"></div>
@@ -763,8 +786,8 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   <span class="sec-hdr">Webcams<a href="#" id="posePhotoLink" class="sec-src" style="text-decoration:underline;color:#64748b;">Pose for a photo</a><img src="assets/new-badge.png" alt="NEW" style="height:34px;vertical-align:middle;margin-left:6px;"></span>
 </div>
 <!-- Pose-for-a-photo popup -->
-<div id="poseToast" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:1000;align-items:center;justify-content:center;padding:16px;">
-  <div style="position:relative;background:#fff;color:#1f2937;border-radius:12px;padding:16px 18px 18px;font-size:15px;line-height:1.55;width:100%;max-width:380px;box-shadow:0 10px 30px rgba(0,0,0,0.2);">
+<div id="poseToast" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:1000;overflow-y:auto;justify-content:center;padding:16px;">
+  <div style="position:relative;background:#fff;color:#1f2937;border-radius:12px;padding:16px 18px 18px;font-size:15px;line-height:1.55;width:100%;max-width:380px;margin:auto;box-shadow:0 10px 30px rgba(0,0,0,0.2);">
     <button id="poseToastClose" type="button" aria-label="Close" style="position:absolute;top:8px;right:10px;background:transparent;color:#334155;border:none;font-size:22px;line-height:1;padding:4px 8px;cursor:pointer;">×</button>
     <div style="font-weight:700;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#111;margin-bottom:10px;padding-right:28px;">Pose for a webcam photo</div>
     <div style="font-size:13.5px;color:#334155;margin-bottom:10px;">Stand in front of a webcam and your photo will be taken when the timer ends.</div>
@@ -815,8 +838,8 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   <div id="lodgeCamLabel" class="cam-label">Lodge</div>
   <button id="lodgeTimelapseButton" type="button" class="cam-pill" style="top:36px;">▶ Timelapse</button>
   <button id="lodgeBackButton" type="button" class="cam-pill" style="top:36px;display:none;">← Back</button>
-  <div id="lodgeDailyToast" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:1000;align-items:center;justify-content:center;padding:16px;">
-    <div id="lodgeDailyCard" style="position:relative;background:#fff;color:#111;border-radius:12px;padding:20px 22px;font-size:16px;line-height:1.5;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,0.25);">
+  <div id="lodgeDailyToast" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:1000;overflow-y:auto;justify-content:center;padding:16px;">
+    <div id="lodgeDailyCard" style="position:relative;background:#fff;color:#111;border-radius:12px;padding:20px 22px;font-size:16px;line-height:1.5;width:100%;max-width:360px;margin:auto;box-shadow:0 10px 30px rgba(0,0,0,0.25);">
       <button id="lodgeDailyCloseButton" type="button" aria-label="Close" style="position:absolute;top:8px;right:10px;background:transparent;color:#334155;border:none;font-size:26px;line-height:1;padding:4px 8px;cursor:pointer;">×</button>
       <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:14px;">
         <div id="tlPopupTitle" style="font-size:17px;font-weight:700;">View a timelapse video of&hellip;</div>
@@ -964,14 +987,23 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
   </div>
   <div id="srow-lifts" class="settings-row" style="order:5;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-      <label for="toggleGrooming" style="cursor:pointer;">Lift Status</label>
+      <label for="toggleGrooming" style="cursor:pointer;">Open Lifts</label>
     </div>
     <label class="toggle-switch">
       <input type="checkbox" id="toggleGrooming" checked>
       <span class="toggle-slider"></span>
     </label>
   </div>
-  <div id="srow-webcams" class="settings-row" style="order:6;">
+  <div id="srow-runs" class="settings-row" style="order:6;">
+    <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+      <label for="toggleRuns" style="cursor:pointer;">Open Runs</label>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleRuns" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div id="srow-webcams" class="settings-row" style="order:7;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
       <label for="toggleWebcams" style="cursor:pointer;">Webcams</label>
     </div>
@@ -980,7 +1012,7 @@ a.sec-hdr, a.sec-src { -webkit-touch-callout: none; -webkit-user-drag: none; -we
       <span class="toggle-slider"></span>
     </label>
   </div>
-  <div id="srow-facebook" class="settings-row" style="order:7;">
+  <div id="srow-facebook" class="settings-row" style="order:8;">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
       <label for="toggleFacebook" style="cursor:pointer;">Facebook Feed</label>
     </div>
@@ -1018,14 +1050,43 @@ const statsOverlay = document.getElementById('statsOverlay');
 const _coldGifs = ['frozen.gif'];
 const COLD_GIF_UNDER_F = 20;
 const _snowGifs = ['angel.gif','dog.gif','mind_blown.gif','peanuts.gif','shocked.jpg','griswold.gif','gervais.gif','carlton.gif','elf.gif','farley.gif','jonah_hill.gif','kip.gif','old_school.gif','wedding_crashers.gif','turk.gif'];
-const TEXT_ZOOM = { normal: 1, large: 1.12, larger: 1.25 };
 const textSizeSelect = document.getElementById('textSizeSelect');
 textSizeSelect.value = TEXT_ZOOM[localStorage.getItem('textSize')] ? localStorage.getItem('textSize') : 'normal';
 textSizeSelect.addEventListener('change', () => {
   localStorage.setItem('textSize', textSizeSelect.value);
-  document.documentElement.style.zoom = TEXT_ZOOM[textSizeSelect.value] === 1 ? '' : TEXT_ZOOM[textSizeSelect.value];
-  document.documentElement.classList.toggle('text-big', TEXT_ZOOM[textSizeSelect.value] !== 1);
+  applyPageZoom();
+  dispatchEvent(new Event('pagezoom'));
   requestAnimationFrame(placeForecastBands);
+});
+// Turning the phone changes the zoom, so the section being read is put back at the top of the screen
+let readingWidth = innerWidth, reading = null, turning = false;
+window.addEventListener('scroll', () => {
+  if (turning || innerWidth !== readingWidth) return;
+  reading = null;
+  if (scrollY < 40) return;
+  for (const el of document.querySelectorAll('[id^="secw-"]')) {
+    const r = el.getBoundingClientRect();
+    if (r.height && r.top <= 60 && r.bottom > 60) { reading = { el, part: (60 - r.top) / r.height }; break; }
+  }
+}, { passive: true });
+function refitPage() {
+  const was = pageZoom;
+  applyPageZoom();
+  if (pageZoom !== was) dispatchEvent(new Event('pagezoom'));
+  placeForecastBands();
+  if (reading) { const r = reading.el.getBoundingClientRect(); scrollBy(0, r.top + reading.part * r.height - 60); }
+}
+// iPhone Safari reports the turn before its new width is settled, so the fit is made again shortly after.
+// Its toolbar sliding away is a resize too, but the width stays the same.
+let refitTimers = [];
+window.addEventListener('resize', () => {
+  if (!turning && innerWidth === readingWidth && phoneSideways.matches === (pageZoom !== (TEXT_ZOOM[textSizeSelect.value] || 1))) return;
+  turning = true;
+  refitTimers.forEach(clearTimeout);
+  refitTimers = [0, 150, 400, 900].map(ms => setTimeout(() => {
+    refitPage();
+    if (ms === 900) { readingWidth = innerWidth; turning = false; }
+  }, ms));
 });
 
 // Running snow totals row, each labeled with the days it adds up
@@ -1628,7 +1689,7 @@ function renderRuns(runs) {
   const now = new Date();
   let hr = now.getHours(), ampm = hr >= 12 ? 'pm' : 'am';
   hr = hr % 12 || 12;
-  const asOf = document.getElementById('liftsAsOf');
+  const asOf = document.getElementById('runsAsOf');
   if (asOf) asOf.innerHTML = asOfHtml(dateLabel(now, `@ ${hr}${ampm}`));
   el.innerHTML = basins.length
     ? basins.map(b => `<div class="runs-basin">${esc(b.name.toUpperCase())}</div><div class="runs-list">` +
@@ -1647,13 +1708,19 @@ function loadTrailMap() {
   let drawn = false;
   list.style.display = 'none';
   const f = document.createElement('iframe');
-  f.title = 'Trail map of open runs'; f.loading = 'lazy'; f.src = 'trail-map/index.html?v=7';
+  f.title = 'Trail map of open runs'; f.loading = 'lazy'; f.src = 'trail-map/index.html?v=8';
   f.style.cssText = 'display:block;width:100%;max-width:560px;height:1px;border:0;';
   // iPhone Safari draws what's inside a frame too wide when the page is enlarged by Text size, so the
   // enlarging is undone here and the map page enlarges its own words instead.
-  const fit = () => { f.style.zoom = 1 / (TEXT_ZOOM[textSizeSelect.value] || 1); };
+  // Sideways, the map also takes the full width of the screen.
+  const fit = () => {
+    f.style.zoom = 1 / pageZoom;
+    f.style.maxWidth = phoneSideways.matches ? 'none' : '560px';
+    if (f.contentWindow) f.contentWindow.postMessage({ textZoom: pageZoom, sideways: phoneSideways.matches }, location.origin);
+  };
   fit();
-  textSizeSelect.addEventListener('change', fit);
+  window.addEventListener('pagezoom', fit);
+  f.addEventListener('load', fit);
   window.addEventListener('message', e => {
     if (e.origin !== location.origin || e.source !== f.contentWindow || !(e.data && e.data.trailMapHeight)) return;
     f.style.height = e.data.trailMapHeight + 'px';
@@ -1679,14 +1746,11 @@ function renderLifts(running, updated) {
   const plain = t => t.toLowerCase().replace(/[^a-z]/g, '');
   const names = (running || []).map(plain);
   const lifts = LIFTS.map(l => ({ ...l, open: names.some(n => n.includes(plain(l.name))) }));
-  const open = lifts.filter(l => l.open).length;
-  if (!open) return false;
-  // The lifts come from the conditions report, which can be older than the runs, so say so when it isn't today's.
-  const when = updated ? formatUpdated(updated) : '';
-  const old = when && !when.startsWith('Today') ? ` <span class="lifts-report">${asOfHtml(when)}</span>` : '';
+  if (!lifts.some(l => l.open)) return false;
+  // The lifts come from the conditions report, so its time goes under the heading (in red when it isn't today's)
+  if (updated) document.getElementById('liftsAsOf').innerHTML = asOfHtml(formatUpdated(updated));
   el.style.display = 'block';
-  el.innerHTML = `<div class="lifts-head">${open === lifts.length ? `All ${open}` : `${open} of ${lifts.length}`} lifts running${old}</div>
-    <div class="lifts">${lifts.map(l => `<div class="lift${l.open ? '' : ' closed'}"><span class="lift-num">${l.num}</span><span><span class="lift-name">${l.name}</span>, ${l.type}${l.open ? '' : '<span class="lift-closed"> (closed)</span>'}</span></div>`).join('')}</div>`;
+  el.innerHTML = `<div class="lifts">${lifts.map(l => `<div class="lift${l.open ? '' : ' closed'}"><span class="lift-num">${l.num}</span><span><span class="lift-name">${l.name}</span>, ${l.type}${l.open ? '' : '<span class="lift-closed"> (closed)</span>'}</span></div>`).join('')}</div>`;
   return true;
 }
 
@@ -1708,15 +1772,17 @@ async function loadNewRuns(runs) {
   } catch(e) {}
 }
 
+const NO_RUN_DATA = '<span style="font-size:12px;color:#94a3b8;">No run data available</span>';
 async function loadLifts() {
   try {
     const data = await fetchWorker();
     const grid = document.getElementById('liftsGrid');
     const hasRuns = renderRuns(data.runs);
     if (hasRuns) { loadTrailMap(); loadNewRuns(data.runs); }
+    else document.getElementById('runsGrid').innerHTML = NO_RUN_DATA;
     if (renderLifts(data.liftsRunning, data.totals && data.totals.updated)) return;
     if (!data.lifts || !data.lifts.length) {
-      grid.innerHTML = hasRuns ? '' : '<span style="font-size:12px;color:#94a3b8;">No lift data available</span>';
+      grid.innerHTML = '<span style="font-size:12px;color:#94a3b8;">No lift data available</span>';
       return;
     }
     // Sort by lift number, reformat name to put number first
@@ -1741,6 +1807,7 @@ async function loadLifts() {
     }).join('');
   } catch(e) {
     document.getElementById('liftsGrid').innerHTML = '<span style="font-size:12px;color:#94a3b8;">No lift data available</span>';
+    if (!document.getElementById('trailMap').firstChild) document.getElementById('runsGrid').innerHTML = NO_RUN_DATA;
   }
 }
 
@@ -1840,7 +1907,7 @@ async function loadAlerts() {
 const clearReserve = id => () => { const el = document.getElementById(id); if (el) el.classList.remove('reserving'); };
 loadStats().finally(clearReserve('secw-snowfall'));
 loadSpecialNotes().finally(clearReserve('secw-specialNotes'));
-loadLifts().finally(clearReserve('secw-lifts'));
+loadLifts().finally(() => { clearReserve('secw-lifts')(); clearReserve('secw-runs')(); });
 loadForecast().finally(() => { clearReserve('forecastGrid')(); clearReserve('weatherGrid')(); });
 loadCurrentWeather();
 loadAlerts();
@@ -2091,6 +2158,7 @@ function applySettings() {
   const showForecast = document.getElementById('toggleForecast').checked;
   const showWeather = document.getElementById('toggleWeather').checked;
   const showGrooming = document.getElementById('toggleGrooming').checked;
+  const showRuns = document.getElementById('toggleRuns').checked;
   const showCurrentWeather = document.getElementById('toggleCurrentWeather').checked;
   const showFacebook = document.getElementById('toggleFacebook').checked;
   const showWebcams = document.getElementById('toggleWebcams').checked;
@@ -2112,6 +2180,7 @@ function applySettings() {
   forecastCaptionEl.style.display = showForecast ? '' : 'none';
   forecastGridEl.style.display = showForecast ? '' : 'none';
   groomingBannerEl.style.display = showGrooming ? '' : 'none';
+  document.getElementById('runsSection').style.display = showRuns ? '' : 'none';
   document.getElementById('facebookFeed').style.display = showFacebook ? '' : 'none';
   document.getElementById('webcamSections').style.display = showWebcams ? '' : 'none';
   const overlay = document.getElementById('currentWeatherOverlay');
@@ -2130,6 +2199,7 @@ function applySettings() {
   localStorage.setItem('showForecast', showForecast);
   localStorage.setItem('showWeather', showWeather);
   localStorage.setItem('showGrooming', showGrooming);
+  localStorage.setItem('showRuns', showRuns);
   localStorage.setItem('showCurrentWeather', showCurrentWeather);
   localStorage.setItem('showFacebook', showFacebook);
   localStorage.setItem('showWebcams', showWebcams);
@@ -2147,12 +2217,14 @@ if (!localStorage.getItem('forecastsTurnedOn')) {
 }
 const savedForecast = localStorage.getItem('showForecast');
 const savedWeather = localStorage.getItem('showWeather');
-// The list of lifts arrived Dec 24, 2026 (the trail map on Dec 20): Lifts & Runs comes on once for everybody, even if they had it off. After that their own choice is kept.
+// The list of lifts arrived Dec 24, 2026 (the trail map on Dec 20): Lifts & Runs (now Open Lifts and Open Runs) comes on once for everybody, even if they had it off. After that their own choice is kept.
 if (!localStorage.getItem('liftsTurnedOn')) {
   localStorage.removeItem('showGrooming');
   localStorage.setItem('liftsTurnedOn', '1');
 }
 const savedGrooming = localStorage.getItem('showGrooming');
+// Open Runs used to be part of the lifts' section, so it starts out the way that was set
+const savedRuns = localStorage.getItem('showRuns') ?? savedGrooming;
 const savedCurrentWeather = localStorage.getItem('showCurrentWeather');
 const savedAlerts = localStorage.getItem('showAlerts');
 const savedFacebook = localStorage.getItem('showFacebook');
@@ -2163,6 +2235,7 @@ if (savedWeather !== null) document.getElementById('toggleWeather').checked = sa
 document.getElementById('toggleDailyTotals').checked = localStorage.getItem('showDailyTotals') !== 'false';
 document.getElementById('toggleMultiTotals').checked = localStorage.getItem('showMultiTotals') !== 'false';
 if (savedGrooming !== null) document.getElementById('toggleGrooming').checked = savedGrooming === 'true';
+if (savedRuns !== null) document.getElementById('toggleRuns').checked = savedRuns === 'true';
 if (savedCurrentWeather !== null) document.getElementById('toggleCurrentWeather').checked = savedCurrentWeather === 'true';
 if (savedAlerts !== null) document.getElementById('toggleAlerts').checked = savedAlerts !== 'false';
 if (savedFacebook !== null) document.getElementById('toggleFacebook').checked = savedFacebook !== 'false';
@@ -2216,6 +2289,7 @@ document.getElementById('toggleWeather').addEventListener('change', applySetting
 document.getElementById('toggleDailyTotals').addEventListener('change', applySettings);
 document.getElementById('toggleMultiTotals').addEventListener('change', applySettings);
 document.getElementById('toggleGrooming').addEventListener('change', applySettings);
+document.getElementById('toggleRuns').addEventListener('change', applySettings);
 document.getElementById('toggleCurrentWeather').addEventListener('change', applySettings);
 document.getElementById('toggleAlerts').addEventListener('change', applySettings);
 document.getElementById('toggleFacebook').addEventListener('change', applySettings);
@@ -3102,6 +3176,7 @@ const SECTION_DEFS = [
   { key: 'weather', toggle: 'toggleWeather' },
   { key: 'forecast', toggle: 'toggleForecast' },
   { key: 'lifts', toggle: 'toggleGrooming' },
+  { key: 'runs', toggle: 'toggleRuns' },
   { key: 'webcams', toggle: 'toggleWebcams' },
   { key: 'facebook', toggle: 'toggleFacebook' },
 ];
@@ -3121,6 +3196,8 @@ function applyOrder() {
     if (!saved) return;
     // An order saved before the weather had its own section: it goes in right above the snow forecast
     if (saved.weather === undefined && saved.forecast !== undefined) saved.weather = saved.forecast - 0.5;
+    // And one saved before the runs had theirs: right below the lifts
+    if (saved.runs === undefined && saved.lifts !== undefined) saved.runs = saved.lifts + 0.5;
     const place = key => saved[key] ?? DEFAULT_ORDER.indexOf(key) + 1;
     sectionOrder.sort((a, b) => place(a) - place(b));
     applyOrder();
