@@ -263,6 +263,21 @@ body {
 #forecastDetailBody mark.fc-alert { background: #fed7aa; color: #7c2d12; padding: 0 2px; border-radius: 2px; font-weight: 600; }
 #forecastDetailBody mark.fc-inch { background: #fde68a; color: #78350f; padding: 0 2px; border-radius: 2px; font-weight: 600; }
 
+/* "When will it snow?": a link under the snow forecast when a real storm is coming, and its pop-up */
+#whenSnow { padding-top: 4px; }
+#whenSnowLink { display: block; width: calc(100% - 20px); margin: 0 10px; padding: 11px 12px; border: 0; border-radius: 6px; background: #e8eefb; color: #1e3a8a; font: inherit; font-size: 15px; font-weight: 700; line-height: 1.3; text-align: center; cursor: pointer; }
+.when-top { font-size: 17px; font-weight: 700; color: #0f172a; line-height: 1.35; margin: 8px 0 18px; }
+.when-cols, .when-labs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+.when-cols { align-items: end; border-bottom: 2px solid #cbd5e1; }
+.when-cols > div { text-align: center; font-weight: 700; font-size: 16px; line-height: 1.3; color: #0f172a; }
+.when-cols i { display: block; margin-top: 4px; border-radius: 5px 5px 0 0; background: #a9c0ee; }
+.when-cols .most i { background: #1e3a8a; }
+.when-labs { margin-top: 6px; font-size: 13px; line-height: 1.35; color: #334155; text-align: center; white-space: nowrap; }
+.when-labs b { display: block; color: #0f172a; }
+.when-many .when-labs { font-size: 12px; letter-spacing: -0.02em; }
+.when-many .when-cols, .when-many .when-labs { gap: 3px; }
+.when-foot { margin-top: 16px; font-size: 13px; line-height: 1.45; color: #64748b; }
+
 /* Reserve slot heights while data is loading so webcams don't jump down. Cleared once each section has loaded. */
 #alertsSection { display: flow-root; }   /* keeps its last card's margin inside, so the slide ends without a hop */
 #secw-snowfall.reserving { min-height: 129px; }
@@ -747,8 +762,16 @@ applyPageZoom();
 <!-- Forecast cards -->
 <div class="forecast-caption"><a href="#" id="noaaForecastLink" class="sec-hdr" style="color:inherit;text-decoration:none;cursor:pointer;">Snow Forecast<span class="sec-src">Source</span></a><span id="noaaUpdated" class="sec-asof"></span></div>
 <div class="forecast-grid reserving" id="forecastGrid"></div>
+<div id="whenSnow" style="display:none;"><button id="whenSnowLink" type="button">When will it snow? ›</button></div>
 </div>
 
+<div id="whenSnowToast" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:1000;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;">
+  <div role="dialog" aria-label="When will it snow?" style="position:relative;background:#fff;color:#1f2937;border-radius:12px;padding:16px 18px 18px;width:100%;max-width:520px;margin:24px 0;box-shadow:0 10px 30px rgba(0,0,0,0.2);">
+    <button id="whenSnowClose" type="button" aria-label="Close" style="position:absolute;top:8px;right:10px;background:transparent;color:#334155;border:none;font-size:22px;line-height:1;padding:4px 8px;cursor:pointer;">×</button>
+    <div style="font-weight:700;font-size:18px;letter-spacing:0.04em;text-transform:uppercase;color:#111;padding-right:28px;">When will it snow?</div>
+    <div id="whenSnowBody"></div>
+  </div>
+</div>
 <div id="forecastDetailToast" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:1000;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;">
   <div id="forecastDetailCard" style="position:relative;background:#fff;color:#1f2937;border-radius:12px;padding:16px 18px 18px;font-size:14px;line-height:1.55;width:100%;max-width:520px;margin:24px 0;box-shadow:0 10px 30px rgba(0,0,0,0.2);">
     <button id="forecastDetailClose" type="button" aria-label="Close" style="position:absolute;top:8px;right:10px;background:transparent;color:#334155;border:none;font-size:22px;line-height:1;padding:4px 8px;cursor:pointer;">×</button>
@@ -1915,6 +1938,73 @@ async function loadAlerts() {
   } catch(e) { /* silently fail */ }
 }
 
+// "When will it snow?": the Weather Service's snowfall for this spot in blocks of (nearly always) 6 hours.
+// The link is only there when 3" or more is forecast over the next two days.
+const WHEN_SNOW_MIN = 3, WHEN_SNOW_HOURS = 48;
+async function loadWhenSnow() {
+  try {
+    const point = await (await fetchRetry('https://api.weather.gov/points/48.2858,-117.565')).json();
+    const grid = (await (await fetchRetry(point.properties.forecastGridData)).json()).properties;
+    const now = Date.now();
+    const blocks = grid.snowfallAmount.values.map(v => {
+      const [start, length] = v.validTime.split('/');
+      const [, days, hours] = length.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/), h = (+days || 0) * 24 + (+hours || 0);
+      const from = new Date(start);
+      return { from, to: new Date(+from + h * 3600e3), h, inches: (v.value || 0) / 25.4 };   // sent in millimeters
+    }).filter(b => +b.to > now && +b.from < now + WHEN_SNOW_HOURS * 3600e3);
+    if (blocks.reduce((sum, b) => sum + b.inches, 0) < WHEN_SNOW_MIN) return;
+    while (blocks.length && blocks[0].inches < 0.25) blocks.shift();                           // dry before and after the storm
+    while (blocks.length && blocks[blocks.length - 1].inches < 0.25) blocks.pop();
+    if (blocks.length < 2) return;
+    return () => {
+      document.getElementById('whenSnowBody').innerHTML = whenSnowHtml(blocks, new Date(grid.updateTime));
+      const link = document.getElementById('whenSnow');
+      link.dataset.loaded = 'true';
+      link.style.display = document.getElementById('toggleForecast').checked ? '' : 'none';
+    };
+  } catch(e) {}
+}
+function whenSnowHtml(blocks, updated) {
+  const tz = { timeZone: 'America/Los_Angeles' };
+  const ymd = d => d.toLocaleDateString('en-CA', tz);
+  const hour = d => +d.toLocaleTimeString('en-US', { ...tz, hour: '2-digit', hourCycle: 'h23' }).slice(0, 2);
+  const time = d => `${hour(d) % 12 || 12}${hour(d) < 12 ? 'am' : 'pm'}`;
+  const weekday = d => d.toLocaleDateString('en-US', { ...tz, weekday: 'short' });
+  const today = ymd(new Date());
+  const day = d => ymd(d) === today && hour(d) < 19 ? 'Today' : ymd(d) === today || +d < Date.now() ? 'Tonight' : weekday(d);
+  const many = blocks.length > 5;
+  // Rounded to the nearest half inch, and the columns are drawn from the rounded amounts so equal numbers are equally tall
+  const amounts = blocks.map(b => Math.round(b.inches * 2) / 2), most = Math.max(...amounts);
+  const words = n => `${Math.floor(n) || (n ? '' : 0)}${n % 1 ? '½' : ''}"`;
+  // The heaviest blocks, neighbors joined into one stretch
+  const stretches = [];
+  blocks.forEach((b, i) => {
+    if (amounts[i] !== most) return;
+    const last = stretches[stretches.length - 1];
+    if (last && last.i === i - 1) { last.to = b.to; last.i = i; } else stretches.push({ from: b.from, to: b.to, i });
+  });
+  const say = s => {
+    const d = day(s.from), end = +s.to - s.from > 12 * 3600e3 ? `${weekday(s.to)} ` : '';
+    return `${/^To/.test(d) ? d.toLowerCase() : d}, ${time(s.from)}\u00a0to\u00a0${end}${time(s.to)}`;
+  };
+  const top = amounts.every(n => n === most) ? 'About the same the whole time.' : `Heaviest ${stretches.map(say).join(', and ')}.`;
+  const hours = blocks.every(b => b.h === blocks[0].h) ? `, in ${blocks[0].h}\u2011hour blocks` : '';
+  return `<div class="when-top">${top}</div><div class="${many ? 'when-many' : ''}">
+    <div class="when-cols">${blocks.map((b, i) => `<div class="${amounts[i] === most ? 'most' : ''}">${words(amounts[i])}<i style="height:${Math.max(3, Math.round(amounts[i] / most * 150))}px"></i></div>`).join('')}</div>
+    <div class="when-labs">${blocks.map(b => `<div><b>${many ? weekday(b.from) : day(b.from)}</b>${time(b.from)}<br>to ${many ? hour(b.to) % 12 || 12 : time(b.to)}</div>`).join('')}</div></div>
+    <div class="when-foot">Estimates for 49° at about 4,700 feet from the National Weather Service${hours}. Updated ${dateLabel(updated, `@ ${time(updated)}`).replace(/ /g, '\u00a0')}.</div>`;
+}
+function openWhenSnow() { document.getElementById('whenSnowToast').style.display = 'flex'; document.body.style.overflow = 'hidden'; }
+function closeWhenSnow() {
+  const toast = document.getElementById('whenSnowToast');
+  if (toast.style.display === 'none') return;
+  toast.style.display = 'none';
+  document.body.style.overflow = '';
+}
+document.getElementById('whenSnowLink').addEventListener('click', openWhenSnow);
+document.getElementById('whenSnowClose').addEventListener('click', closeWhenSnow);
+document.getElementById('whenSnowToast').addEventListener('click', e => { if (e.target.id === 'whenSnowToast') closeWhenSnow(); });
+
 // Weather alerts and special notes can be any size, or not there at all, so no space is held for them.
 // When they arrive they slide open and the page glides down. One waits a moment for the other, so the
 // page moves once. Someone already scrolled past them keeps their place.
@@ -1928,7 +2018,7 @@ function arrived(id, show) {
 }
 function openArrivals() {
   const items = arrivals.shows.splice(0).map(([el, show]) => ({ el, show, top: el.parentElement.getBoundingClientRect() }));
-  items.forEach(i => { i.past = (i.el.id === 'alertsSection' ? i.top.bottom : i.top.top) < 0; });
+  items.forEach(i => { i.past = i.top.bottom < 0; });
   const root = document.documentElement;
   root.style.overflowAnchor = 'none';                         // the browser's own place-keeping would add to ours
   const below = document.getElementById('sectionsContainer');
@@ -1962,6 +2052,7 @@ loadLifts().finally(() => { clearReserve('secw-lifts')(); clearReserve('secw-run
 loadForecast().finally(() => { clearReserve('forecastGrid')(); clearReserve('weatherGrid')(); });
 loadCurrentWeather();
 loadAlerts().then(show => arrived('alertsSection', show));
+loadWhenSnow().then(show => arrived('whenSnow', show));
 
 // Snow-groomer: chroma-key each video frame onto a canvas so the snow drops to
 // transparent and only the groomer's silhouette shows.
@@ -2238,6 +2329,8 @@ function applySettings() {
   overlay.style.display = (showCurrentWeather && overlay.dataset.loaded) ? '' : 'none';
   renderAlerts();
   document.getElementById('secw-weather').style.display = showWeather ? '' : 'none';
+  const whenSnowEl = document.getElementById('whenSnow');
+  whenSnowEl.style.display = showForecast && whenSnowEl.dataset.loaded ? '' : 'none';
   const showDaily = document.getElementById('toggleDailyTotals').checked;
   const showMulti = document.getElementById('toggleMultiTotals').checked;
   forecastGridEl.classList.toggle('no-daily', !showDaily);
@@ -2811,6 +2904,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeDailyToast();
     closeForecastDetail();
+    closeWhenSnow();
     closePoseToast();
   }
 });
