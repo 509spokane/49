@@ -263,10 +263,14 @@ body {
 #forecastDetailBody mark.fc-inch { background: #fde68a; color: #78350f; padding: 0 2px; border-radius: 2px; font-weight: 600; }
 
 /* Reserve slot heights while data is loading so webcams don't jump down. Cleared once each section has loaded. */
-#secw-specialNotes.reserving { min-height: 101px; }
+#alertsSection { display: flow-root; }   /* keeps its last card's margin inside, so the slide ends without a hop */
 #secw-snowfall.reserving { min-height: 129px; }
-#forecastGrid.reserving { min-height: 190px; }
-#weatherGrid.reserving { min-height: 180px; }
+#weatherGrid.reserving { min-height: 200px; }
+#forecastGrid.reserving { min-height: 208px; }
+#forecastGrid.reserving.no-daily { min-height: 180px; }
+#forecastGrid.reserving.no-multi { min-height: 138px; }
+#forecastGrid.reserving.no-daily.no-multi { min-height: 110px; }
+.forecast-caption .sec-asof:empty::before { content: '\00a0'; }   /* and the line its "As of" will take */
 #secw-lifts.reserving { min-height: 185px; }
 #secw-runs.reserving { min-height: 185px; }
 #specialNotesDismissedHint {
@@ -687,7 +691,7 @@ applyPageZoom();
 <div class="top-bar">
   <div style="position:relative;">
     <a href="https://ski49n.com">
-      <img src="49header.png" alt="49° North" style="width:100%;display:block;" />
+      <img src="49header.png" alt="49° North" width="1520" height="380" style="width:100%;height:auto;display:block;" />
     </a>
     <!-- Snow-groomer driving the N in NORTH. JS drives motion + chroma-keys each
          video frame onto a canvas so light snow pixels drop to transparent — works
@@ -716,7 +720,7 @@ applyPageZoom();
 <!-- Reorderable sections -->
 <div id="sectionsContainer" style="display:flex;flex-direction:column;gap:14px;padding-top:14px;">
 
-<div id="secw-specialNotes" class="reserving">
+<div id="secw-specialNotes">
   <div id="specialNotesSection" style="display:none;padding:6px 10px 7px;">
     <div id="specialNotesHeader" style="cursor:pointer;">
       <span class="sec-hdr">Special Notes from 49°</span>
@@ -1672,8 +1676,7 @@ async function loadSpecialNotes() {
     const asOfEl = document.getElementById('specialNotesAsOf');
     const updated = data.totals && data.totals.updated;
     if (asOfEl) asOfEl.innerHTML = updated ? asOfHtml(formatUpdated(updated)) : '';
-    document.getElementById('specialNotesSection').dataset.loaded = 'true';
-    applySettings();
+    return () => { document.getElementById('specialNotesSection').dataset.loaded = 'true'; applySettings(); };
   } catch(e) {}
 }
 
@@ -1858,7 +1861,7 @@ async function loadAlerts() {
     const res = await fetchRetry('https://api.weather.gov/alerts/active?point=48.2858,-117.565');
     const data = await res.json();
     const features = (data.features || []).filter(f => f.properties && f.properties.event);
-    if (!features.length) { renderAlerts(); return; }
+    if (!features.length) return;
 
     function parseSection(desc, name) {
       const re = new RegExp('\\*\\s*' + name + '\\.{3}([\\s\\S]*?)(?=\\n\\s*\\*|$)', 'i');
@@ -1866,11 +1869,12 @@ async function loadAlerts() {
       return m ? m[1].trim().replace(/\s+/g, ' ') : '';
     }
 
-    alertsHtml = features.map(f => {
+    const html = features.map(f => {
       const p = f.properties;
       const event = p.event || '';
       const desc = p.description || '';
-      const expires = p.expires ? new Date(p.expires) : null;
+      // 'ends' is when the weather is over; 'expires' is only when this bulletin gets replaced by a newer one
+      const until = p.ends || p.expires, expires = until ? new Date(until) : null;
 
       let cls = 'advisory';
       if (/warning/i.test(event)) cls = 'warning';
@@ -1906,17 +1910,57 @@ async function loadAlerts() {
       </div>`;
     }).join('');
 
-    renderAlerts();
+    return () => { alertsHtml = html; renderAlerts(); };
   } catch(e) { /* silently fail */ }
+}
+
+// Weather alerts and special notes can be any size, or not there at all, so no space is held for them.
+// When they arrive they slide open and the page glides down. One waits a moment for the other, so the
+// page moves once. Someone already scrolled past them keeps their place.
+const arrivals = { waiting: new Set(['alertsSection', 'specialNotesSection']), shows: [], timer: null };
+function arrived(id, show) {
+  arrivals.waiting.delete(id);
+  if (show) arrivals.shows.push([document.getElementById(id), show]);
+  clearTimeout(arrivals.timer);
+  if (!arrivals.shows.length) return;
+  if (arrivals.waiting.size) arrivals.timer = setTimeout(openArrivals, 600); else openArrivals();
+}
+function openArrivals() {
+  const items = arrivals.shows.splice(0).map(([el, show]) => ({ el, show, top: el.parentElement.getBoundingClientRect() }));
+  items.forEach(i => { i.past = (i.el.id === 'alertsSection' ? i.top.bottom : i.top.top) < 0; });
+  const root = document.documentElement;
+  root.style.overflowAnchor = 'none';                         // the browser's own place-keeping would add to ours
+  const below = document.getElementById('sectionsContainer');
+  const slides = [];
+  items.forEach(({ el, show, past }) => {
+    const before = below.getBoundingClientRect().bottom;
+    show();
+    if (!el.offsetHeight) return;                             // turned off in the settings
+    if (!past) slides.push(el);
+    else window.scrollBy(0, below.getBoundingClientRect().bottom - before);
+  });
+  const done = () => { root.style.overflowAnchor = ''; delete document.body.dataset.sliding; window.dispatchEvent(new Event('glided')); };
+  if (!slides.length || matchMedia('(prefers-reduced-motion: reduce)').matches) { requestAnimationFrame(() => requestAnimationFrame(done)); return; }
+  document.body.dataset.sliding = 'true';
+  const heights = slides.map(el => el.offsetHeight);
+  const duration = Math.min(1000, 550 + heights.reduce((a, b) => a + b, 0));
+  slides.forEach((el, i) => {
+    const css = getComputedStyle(el), full = { height: `${heights[i]}px`, marginTop: css.marginTop, paddingTop: css.paddingTop, paddingBottom: css.paddingBottom };
+    const shut = { height: '0px', marginTop: '0px', paddingTop: '0px', paddingBottom: '0px' };
+    const fixed = { overflow: 'hidden', boxSizing: 'border-box' };
+    el.animate([{ ...shut, ...fixed }, { ...full, ...fixed }], { duration, easing: 'cubic-bezier(.4,0,.2,1)' });
+    el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1 }], { duration });
+  });
+  setTimeout(done, duration + 50);
 }
 
 const clearReserve = id => () => { const el = document.getElementById(id); if (el) el.classList.remove('reserving'); };
 loadStats().finally(clearReserve('secw-snowfall'));
-loadSpecialNotes().finally(clearReserve('secw-specialNotes'));
+loadSpecialNotes().then(show => arrived('specialNotesSection', show));
 loadLifts().finally(() => { clearReserve('secw-lifts')(); clearReserve('secw-runs')(); });
 loadForecast().finally(() => { clearReserve('forecastGrid')(); clearReserve('weatherGrid')(); });
 loadCurrentWeather();
-loadAlerts();
+loadAlerts().then(show => arrived('alertsSection', show));
 
 // Snow-groomer: chroma-key each video frame onto a canvas so the snow drops to
 // transparent and only the groomer's silhouette shows.
@@ -3322,7 +3366,7 @@ function applyOrder() {
     let pageTop = 0;
     for (let el = grid; el; el = el.offsetParent) pageTop += el.offsetTop;
     const key = [grid.offsetWidth, pageTop, col.offsetLeft, col.offsetWidth].join();
-    if (old && key === lastKey) return;
+    if (old && (key === lastKey || document.body.dataset.sliding)) return;   // while the page glides the bus rides along
     lastKey = key;
     if (old) { old.remove(); head.getAnimations().forEach(a => a.cancel()); }
     grid.style.zIndex = 5;
@@ -3458,6 +3502,7 @@ function applyOrder() {
   const changed = new MutationObserver(queue);
   grids.forEach(g => changed.observe(g, { childList: true }));
   ['click', 'change'].forEach(type => document.addEventListener(type, () => setTimeout(queue, 50)));   // a forecast turned on or off, or a new order
+  window.addEventListener('glided', queue);
   new ResizeObserver(queue).observe(document.body);           // sections above opening or closing, Text size
   setInterval(() => { if (!document.hidden) reset(); queue(); }, 30 * 1000);                               // a page left open gets the bus, and loses it, on time
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { reset(); queue(); } });
