@@ -2288,5 +2288,12 @@
     "time": "17-21",
     "reason": "JPEG integrity check failed",
     "quarantined_at": "2026-12-29T17:21:46Z"
+  },
+  {
+    "date": "2026-12-29",
+    "cam": "sunrise",
+    "time": "17-32",
+    "reason": "JPEG integrity check failed",
+    "quarantined_at": "2026-12-29T17:32:15Z"
   }
 ]
