@@ -402,55 +402,6 @@
   {
     "date": "2026-12-19",
     "cam": "sunrise",
-    "time": "15-11",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-19T15:11:33Z"
-  },
-  {
-    "date": "2026-12-19",
-    "cam": "sunrise",
-    "time": "15-31",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-19T15:31:24Z"
-  },
-  {
-    "date": "2026-12-19",
-    "cam": "sunrise",
-    "time": "15-41",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-19T15:41:28Z"
-  },
-  {
-    "date": "2026-12-19",
-    "cam": "sunrise",
-    "time": "15-51",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-19T15:51:29Z"
-  },
-  {
-    "date": "2026-12-19",
-    "cam": "sunrise",
-    "time": "16-11",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-19T16:11:46Z"
-  },
-  {
-    "date": "2026-12-19",
-    "cam": "sunrise",
-    "time": "16-41",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-19T16:41:38Z"
-  },
-  {
-    "date": "2026-12-19",
-    "cam": "sunrise",
-    "time": "16-51",
-    "reason": "JPEG integrity check failed",
-    "quarantined_at": "2026-12-19T16:51:33Z"
-  },
-  {
-    "date": "2026-12-19",
-    "cam": "sunrise",
     "time": "17-11",
     "reason": "JPEG integrity check failed",
     "quarantined_at": "2026-12-19T17:11:37Z"
