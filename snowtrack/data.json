@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-28T20:14-08:00",
+ "generated": "2026-12-29T04:45-08:00",
  "firstSnapshot": "2026-09-30",
  "snapshotCount": 65,
- "reportCount": 57,
+ "reportCount": 58,
  "obsSources": {
-  "resort": 31,
+  "resort": 32,
   "openmeteo": 77,
-  "snotel": 77
+  "snotel": 78
  },
  "season": {
   "seasonStart": "2026-09-01",
@@ -253,6 +253,13 @@
     "date": "2026-12-28",
     "updated": "12/28/26 5:02am",
     "new": 7.0,
+    "cumulative": 153.0,
+    "summitDepth": 53.0
+   },
+   {
+    "date": "2026-12-29",
+    "updated": "12/29/26 4:36am",
+    "new": 0.0,
     "cumulative": 153.0,
     "summitDepth": 53.0
    }
@@ -3304,7 +3311,11 @@
       "in": 7.0,
       "updated": "12/28/26 5:02am"
      },
-     "openmeteo": 0.0
+     "openmeteo": 0.0,
+     "snotel": {
+      "bunchgrass": 0.0,
+      "quartz": 0.0
+     }
     }
    }
   },
@@ -3333,6 +3344,15 @@
      "4": 0.0,
      "3": 0.0,
      "2": 0.0
+    }
+   },
+   "obs": {
+    "in": 0.0,
+    "sources": {
+     "resort": {
+      "in": 0.0,
+      "updated": "12/29/26 4:36am"
+     }
     }
    }
   },
