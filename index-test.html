@@ -1553,12 +1553,16 @@ async function loadForecast() {
     const isEvening = periods.length > 0 && periods[0].isDaytime === false;
     const cardDefs = [];
     if (isEvening) {
-      cardDefs.push({ day: null, night: periods[0], isToday: true });
+      // From midnight to 6 AM NOAA still lists the night first, but the day after it is already today:
+      // the columns then read Tonight, Today...
+      const pacificDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+      const pastMidnight = !!(periods[1] && periods[1].start) && pacificDay(periods[1].start) === pacificDay(Date.now());
+      cardDefs.push({ day: null, night: periods[0], title: pastMidnight ? 'Tonight' : 'Today' });
       for (let i = 1; i + 1 < periods.length && cardDefs.length < 5; i += 2)
-        cardDefs.push({ day: periods[i], night: periods[i + 1], isToday: false });
+        cardDefs.push({ day: periods[i], night: periods[i + 1], title: pastMidnight && i === 1 ? 'Today' : '' });
     } else {
       for (let i = 0; i + 1 < periods.length && cardDefs.length < 5; i += 2)
-        cardDefs.push({ day: periods[i], night: periods[i + 1], isToday: i === 0 });
+        cardDefs.push({ day: periods[i], night: periods[i + 1], title: i === 0 ? 'Today' : '' });
     }
 
     // Find warmest high and coldest low for highlighting
@@ -1574,7 +1578,7 @@ async function loadForecast() {
     // It shares the cell with the number and shrinks to fit, so it's clear which day it belongs to
     const coldGif = i => i === coldIndex ? `<img class="cold-gif" src="${coldSrc}" alt=""/>` : '';
 
-    cardDefs.forEach(({ day, night, isToday }, cardIndex) => {
+    cardDefs.forEach(({ day, night, title }, cardIndex) => {
       const daySnowRaw = day ? extractSnow(day.detailedForecast) : '';
       const nightSnowRaw = night ? extractSnow(night.detailedForecast) : '';
       const daySnow = filterSnow(daySnowRaw);
@@ -1585,7 +1589,7 @@ async function loadForecast() {
       if (hasDaySnow && !firstSnowDay) firstSnowDay = day || night;
       if (!firstSnowDay) { cumMin = 0; cumMax = 0; }
 
-      // Always accumulate so tonight feeds into next-day totals; hide total for Today
+      // Always accumulate so tonight feeds into next-day totals; hide total for the first column
       const dayRange = parseRange(daySnowRaw);
       cumMin += dayRange.min; cumMax += dayRange.max;
       const afterDay = daySnowRaw ? formatCumulative(cumMin, cumMax) : '';
@@ -1594,14 +1598,14 @@ async function loadForecast() {
       cumMin += nightRange.min; cumMax += nightRange.max;
       const afterNight = nightSnowRaw ? formatCumulative(cumMin, cumMax) : '';
 
-      const totalVal = isToday ? '' : (hasDaySnow ? (afterNight || afterDay) : '');
+      const totalVal = cardIndex === 0 ? '' : (hasDaySnow ? (afterNight || afterDay) : '');
       if (totalVal) hasAnyTotal = true;
 
       // Both halves of the day added up; with snow in only one half, that half's own words
       const dailyVal = daySnow && nightSnow
         ? formatCumulative(dayRange.min + nightRange.min, dayRange.max + nightRange.max) : (daySnow || nightSnow);
 
-      const headerName = isToday ? 'Today' : weekdayFor(day);
+      const headerName = title || weekdayFor(day);
       // The days a total adds up, by name: WED, WED-THU...
       const fromName = weekdayFor(firstSnowDay || cardDefs[0].day || cardDefs[0].night);
       const toName = weekdayFor(day || night);
@@ -1617,6 +1621,7 @@ async function loadForecast() {
       if (cardStart) card.dataset.date = new Date(cardStart).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
       const wxCard = document.createElement('div');
       wxCard.className = 'fc-col';
+      if (card.dataset.date) wxCard.dataset.date = card.dataset.date;
       wxCard.innerHTML = `
         <div class="fc-h">${headerName}</div>
         <div class="fc-sky">${skyCell(day || night)}</div>
@@ -3264,7 +3269,8 @@ function applyOrder() {
 }
 </script>
 <!-- The Quarter Monkey bus flies in, lands on a date in the forecast and sits there.
-     Touching it makes it blast off, and once it has left the page its link opens.
+     With both forecasts showing it lands on the one higher up the page; with one off, on the other.
+     Touching it makes it blast off, and once it is halfway off the screen its link opens.
      It shows from BUS.from through the end of BUS.land (Pacific), then stops by itself; after that
      this block and assets/quarter-monkey-bus.png can be deleted. -->
 <style>
@@ -3280,12 +3286,21 @@ function applyOrder() {
 <script>
 (() => {
   const BUS = { from: '2026-12-29', land: '2027-01-02', link: 'https://www.instagram.com/p/Dg879iWAtQ3/?evlk=d2cydmlrcnUweDdi' };
-  // One timeline holds the whole trip: it lands by 0.33, sits still from there to 0.50, then blasts off and is gone by 0.82
-  const TRIP_MS = 8000, LANDED = 0.33;
-  const LAND = { duration: TRIP_MS, iterations: 0.4, fill: 'both' };
-  const LAUNCH = { duration: TRIP_MS / 1.2, iterationStart: 0.5, iterations: 0.325, fill: 'both' };
-  const grid = document.getElementById('forecastGrid');
-  let lastKey = '', landStart = null, seen = false, launching = false;
+  // Landing and blast-off are two separate animations, each played once from its own start
+  const LAND_MS = 2640, LAUNCH_MS = 1900;
+  const grids = ['weatherGrid', 'forecastGrid'].map(id => document.getElementById(id));
+  const seen = new Set();
+  let grid = grids[1], lastKey = '', landStart = null, launching = false, leftAt = 0;
+
+  // The higher of the forecasts showing
+  const pickGrid = () => grids.filter(g => g.offsetWidth)
+    .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0] || null;
+
+  function clearBus() {
+    document.querySelectorAll('.bus-layer').forEach(l => l.remove());
+    grids.forEach(g => { g.style.zIndex = ''; g.querySelectorAll('.fc-h').forEach(h => h.getAnimations().forEach(a => a.cancel())); });
+    lastKey = '';
+  }
 
   const pacificDate = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
 
@@ -3298,12 +3313,11 @@ function applyOrder() {
 
   function startBus() {
     if (launching) return;
+    const to = pickGrid();
+    if (to !== grid || !to) { clearBus(); if (!to) return; grid = to; }
     const col = pickColumn(), old = grid.querySelector('.bus-layer');
-    if (!col) {
-      if (old) { old.remove(); grid.style.zIndex = ''; grid.querySelectorAll('.fc-h').forEach(h => h.getAnimations().forEach(a => a.cancel())); }
-      return;
-    }
-    if (!grid.offsetWidth || !seen) return;
+    if (!col) { if (old) clearBus(); return; }
+    if (!seen.has(grid)) return;
     const head = col.querySelector('.fc-h');
     // offset* values ignore the Text size zoom, so the bus lands right at any size
     let pageTop = 0;
@@ -3346,43 +3360,45 @@ function applyOrder() {
     const up = d => [-Math.cos(rad) * d, -Math.sin(rad) * d];
     const frames = [
       { offset: 0, transform: at(inX, -150, -14), easing: 'linear' },
-      { offset: 0.10, transform: at(inX * 0.52, -72, -12), easing: 'linear' },
-      { offset: 0.17, transform: at(inX * 0.22, -24, -5), easing: 'ease-out' },
-      { offset: 0.24, transform: at(0, 0, 3), easing: 'ease-out' },
-      { offset: 0.26, transform: at(0, 0, 0, 1.06, 0.88), easing: 'ease-out' },
-      { offset: 0.285, transform: at(0, -7, 1), easing: 'ease-in' },
-      { offset: 0.31, transform: at(0, 0, 0, 1.03, 0.95), easing: 'ease-out' },
-      { offset: 0.33, transform: at(0, 0), easing: 'linear' },
-      { offset: 0.50, transform: at(0, 0), easing: 'linear' },
+      { offset: 0.30, transform: at(inX * 0.52, -72, -12), easing: 'linear' },
+      { offset: 0.52, transform: at(inX * 0.22, -24, -5), easing: 'ease-out' },
+      { offset: 0.73, transform: at(0, 0, 3), easing: 'ease-out' },
+      { offset: 0.79, transform: at(0, 0, 0, 1.06, 0.88), easing: 'ease-out' },
+      { offset: 0.86, transform: at(0, -7, 1), easing: 'ease-in' },
+      { offset: 0.94, transform: at(0, 0, 0, 1.03, 0.95), easing: 'ease-out' },
+      { offset: 1, transform: at(0, 0) },
     ];
-    for (let i = 1; i <= 11; i++)                             // engine rumble, building up
-      frames.push({ offset: 0.50 + i * 0.01, transform: at((i % 2 ? 1 : -1) * (0.5 + i * 0.12), i % 3 ? 0 : -1.5, i % 2 ? 0.6 : -0.6), easing: 'linear' });
-    frames.push(
-      { offset: 0.66, transform: at(4, 0, climb - 14), easing: 'ease-in' },
-      { offset: 0.68, transform: at(...up(far * 0.04), climb), easing: 'cubic-bezier(.45,0,.9,.6)' },
-      { offset: 0.82, transform: at(...up(far), climb) },
+    const away = [{ offset: 0, transform: at(0, 0), easing: 'linear' }];
+    for (let i = 1; i <= 9; i++)                              // engine rumble, building up
+      away.push({ offset: i * 0.025, transform: at((i % 2 ? 1 : -1) * (0.5 + i * 0.14), i % 3 ? 0 : -1.5, i % 2 ? 0.6 : -0.6), easing: 'linear' });
+    away.push(
+      { offset: 0.33, transform: at(4, 0, climb - 14), easing: 'ease-in' },
+      { offset: 0.38, transform: at(...up(far * 0.04), climb), easing: 'cubic-bezier(.45,0,.9,.6)' },
       { offset: 1, transform: at(...up(far), climb) });
     // Every piece shares one start, so a rebuild (a section above loading in) doesn't land the bus again
     if (landStart === null) landStart = document.timeline.currentTime;
     const pieces = [];
-    const play = (el, frames) => {
-      pieces.push([el, frames]);
-      const a = el.animate(frames, LAND);
+    const play = (el, land, launch) => {
+      if (launch) pieces.push([el, launch]);
+      const a = el.animate(land, { duration: LAND_MS, fill: 'both' });
       if (landStart !== null) a.startTime = landStart;
     };
-    play(bus, frames);
+    play(bus, frames, away);
 
     play(bus.querySelector('.bus-rainbow'), [
       { offset: 0, opacity: 1, transform: 'scaleX(1)' },
-      { offset: 0.17, opacity: 1, transform: 'scaleX(0.9)' },
-      { offset: 0.24, opacity: 1, transform: 'scaleX(0)' },
-      { offset: 0.241, opacity: 0, transform: 'scaleX(0)' },
-      { offset: 0.56, opacity: 0, transform: 'scaleX(0)' },
-      { offset: 0.561, opacity: 1, transform: 'scaleX(0)' },
-      { offset: 0.65, opacity: 1, transform: 'scaleX(0.12)' },   // then it stretches out from the day as the bus climbs
-      { offset: 0.69, opacity: 1, transform: 'scaleX(0.2)' },
-      { offset: 0.735, opacity: 1, transform: 'scaleX(0.55)' },
-      { offset: 0.775, opacity: 1, transform: 'scaleX(1)' },
+      { offset: 0.52, opacity: 1, transform: 'scaleX(0.9)' },
+      { offset: 0.73, opacity: 1, transform: 'scaleX(0)' },
+      { offset: 0.731, opacity: 0, transform: 'scaleX(0)' },
+      { offset: 1, opacity: 0, transform: 'scaleX(0)' },
+    ], [
+      { offset: 0, opacity: 0, transform: 'scaleX(0)' },
+      { offset: 0.12, opacity: 0, transform: 'scaleX(0)' },
+      { offset: 0.121, opacity: 1, transform: 'scaleX(0)' },
+      { offset: 0.33, opacity: 1, transform: 'scaleX(0.12)' },   // then it stretches out from the day as the bus climbs
+      { offset: 0.42, opacity: 1, transform: 'scaleX(0.2)' },
+      { offset: 0.62, opacity: 1, transform: 'scaleX(0.55)' },
+      { offset: 0.8, opacity: 1, transform: 'scaleX(1)' },
       { offset: 1, opacity: 1, transform: 'scaleX(1)' },
     ]);
 
@@ -3392,20 +3408,20 @@ function applyOrder() {
       p.className = 'bus-puff';
       Object.assign(p.style, { width: `${size}px`, height: `${size}px`, left: `${x + W * 0.88}px`, top: `${y + H - size * 0.8}px` });
       layer.insertBefore(p, bus);
-      const t = 0.57 + i * 0.015, dx = ((i * 37) % 80) - 34, dy = -4 - (i * 11) % 18;
-      play(p, [
+      const t = 0.12 + i * 0.03, dx = ((i * 37) % 80) - 34, dy = -4 - (i * 11) % 18;
+      pieces.push([p, [
         { offset: 0, opacity: 0, transform: 'scale(0.2)' },
         { offset: t, opacity: 0, transform: 'scale(0.2)', easing: 'ease-out' },
-        { offset: t + 0.03, opacity: 0.95, transform: `translate(${dx * 0.5}px, ${dy * 0.4}px) scale(1)`, easing: 'ease-out' },
-        { offset: t + 0.19, opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(2)` },
+        { offset: t + 0.09, opacity: 0.95, transform: `translate(${dx * 0.5}px, ${dy * 0.4}px) scale(1)`, easing: 'ease-out' },
+        { offset: t + 0.5, opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(2)` },
         { offset: 1, opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(2)` },
-      ]);
+      ]]);
     }
 
     // The day's header dips as the bus lands on it
     play(head, [
-      { offset: 0, transform: 'none' }, { offset: 0.24, transform: 'none' },
-      { offset: 0.26, transform: 'translateY(3px)' }, { offset: 0.29, transform: 'none' }, { offset: 1, transform: 'none' },
+      { offset: 0, transform: 'none' }, { offset: 0.73, transform: 'none' },
+      { offset: 0.79, transform: 'translateY(3px)' }, { offset: 0.88, transform: 'none' }, { offset: 1, transform: 'none' },
     ]);
 
     bus.querySelector('a').addEventListener('click', e => {
@@ -3413,35 +3429,43 @@ function applyOrder() {
       e.preventDefault();
       if (launching) return;
       launching = true;
-      const airborne = landStart === null ? 0 : landStart + TRIP_MS * LANDED - document.timeline.currentTime;
+      const airborne = landStart === null ? 0 : landStart + LAND_MS - document.timeline.currentTime;
       setTimeout(() => {
-        let gone = false;
-        const leave = () => { if (!gone) { gone = true; location.href = BUS.link; } };
-        pieces.map(([el, frames]) => el.animate(frames, LAUNCH))[0].onfinish = leave;
-        setTimeout(leave, LAUNCH.duration * LAUNCH.iterations + 500);
+        let gone = false;                                     // once per touch, even if a timer wakes up after coming back
+        const leave = () => { if (!gone) { gone = true; leftAt = Date.now(); location.href = BUS.link; } };
+        pieces.forEach(([el, frames]) => el.animate(frames, { duration: LAUNCH_MS, fill: 'both' }));
+        const img = bus.querySelector('img');
+        const watch = () => {                                 // the link opens once half the bus is past the edge
+          if (gone) return;
+          const r = img.getBoundingClientRect();
+          if (r.left + r.width / 2 <= 0 || r.top + r.height / 2 <= 0) leave(); else requestAnimationFrame(watch);
+        };
+        requestAnimationFrame(watch);
+        setTimeout(leave, LAUNCH_MS + 100);
       }, Math.max(0, airborne));                              // touched in the air: it lands first
     });
   }
 
-  // Back from the link: the bus flies in again
+  // Back from the link: the bus flies in again. The page can blink away and back while the link is opening,
+  // so only a real time away counts
   function reset() {
-    if (!launching) return;
-    launching = false; landStart = null; lastKey = '';
-    const layer = grid.querySelector('.bus-layer');
-    if (layer) layer.remove();
-    grid.querySelectorAll('.fc-h').forEach(h => h.getAnimations().forEach(a => a.cancel()));
+    if (!launching || !leftAt || Date.now() - leftAt < 5000) return;
+    launching = false; leftAt = 0; landStart = null;
+    clearBus();
     queue();
   }
 
   const queue = () => requestAnimationFrame(startBus);
-  new MutationObserver(queue).observe(grid, { childList: true });
+  const changed = new MutationObserver(queue);
+  grids.forEach(g => changed.observe(g, { childList: true }));
+  ['click', 'change'].forEach(type => document.addEventListener(type, () => setTimeout(queue, 50)));   // a forecast turned on or off, or a new order
   new ResizeObserver(queue).observe(document.body);           // sections above opening or closing, Text size
-  setInterval(queue, 30 * 1000);                               // a page left open gets the bus, and loses it, on time
+  setInterval(() => { if (!document.hidden) reset(); queue(); }, 30 * 1000);                               // a page left open gets the bus, and loses it, on time
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { reset(); queue(); } });
-  window.addEventListener('pageshow', e => { if (e.persisted) reset(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) { leftAt = Math.min(leftAt, Date.now() - 5000); reset(); } });
   // It waits until the forecast is on screen, so nobody misses the landing
-  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { seen = true; io.disconnect(); queue(); } }, { threshold: 0.15 });
-  io.observe(grid);
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { seen.add(e.target); io.unobserve(e.target); queue(); } }), { threshold: 0.15 });
+  grids.forEach(g => io.observe(g));
   queue();
 })();
 </script>
