@@ -3406,8 +3406,8 @@ function applyOrder() {
   });
 }
 </script>
-<!-- The Quarter Monkey bus flies in, lands on a date in the forecast and sits there.
-     With both forecasts showing it lands on the one higher up the page; with one off, on the other.
+<!-- The Quarter Monkey bus drives in from the right, stops on a date in the forecast and sits there.
+     With both forecasts showing it stops on the one higher up the page; with one off, on the other.
      Touching it makes it blast off, and once it is halfway off the screen its link opens.
      It shows from BUS.from through the end of BUS.land (Pacific), then stops by itself; after that
      this block and assets/quarter-monkey-bus.png can be deleted. -->
@@ -3424,7 +3424,7 @@ function applyOrder() {
 <script>
 (() => {
   const BUS = { from: '2026-12-29', land: '2027-01-02', link: 'https://www.instagram.com/p/Dg879iWAtQ3/?evlk=d2cydmlrcnUweDdi' };
-  // Landing and blast-off are two separate animations, each played once from its own start
+  // Driving in and blast-off are two separate animations, each played once from its own start
   const LAND_MS = 2640, LAUNCH_MS = 1900;
   const WAIT_MS = 5000;                                       // how long after the page has loaded the bus comes in
   const grids = ['weatherGrid', 'forecastGrid'].map(id => document.getElementById(id));
@@ -3497,14 +3497,10 @@ function applyOrder() {
     const rad = climb * Math.PI / 180;
     const far = Math.min((x + W * 4.4) / Math.cos(rad), (y + W * 4.4) / Math.sin(rad));
     const up = d => [-Math.cos(rad) * d, -Math.sin(rad) * d];
-    const frames = [
-      { offset: 0, transform: at(inX, -150, -14), easing: 'linear' },
-      { offset: 0.30, transform: at(inX * 0.52, -72, -12), easing: 'linear' },
-      { offset: 0.52, transform: at(inX * 0.22, -24, -5), easing: 'ease-out' },
-      { offset: 0.73, transform: at(0, 0, 3), easing: 'ease-out' },
-      { offset: 0.79, transform: at(0, 0, 0, 1.06, 0.88), easing: 'ease-out' },
-      { offset: 0.86, transform: at(0, -7, 1), easing: 'ease-in' },
-      { offset: 0.94, transform: at(0, 0, 0, 1.03, 0.95), easing: 'ease-out' },
+    const frames = [                                          // drives in along the tops of the days, then brakes
+      { offset: 0, transform: at(inX, 0), easing: 'cubic-bezier(.3,.45,.45,1)' },
+      { offset: 0.86, transform: at(0, 0), easing: 'ease-out' },
+      { offset: 0.92, transform: at(0, 0, -2), easing: 'ease-in-out' },
       { offset: 1, transform: at(0, 0) },
     ];
     const away = [{ offset: 0, transform: at(0, 0), easing: 'linear' }];
@@ -3514,7 +3510,7 @@ function applyOrder() {
       { offset: 0.33, transform: at(4, 0, climb - 14), easing: 'ease-in' },
       { offset: 0.38, transform: at(...up(far * 0.04), climb), easing: 'cubic-bezier(.45,0,.9,.6)' },
       { offset: 1, transform: at(...up(far), climb) });
-    // Every piece shares one start, so a rebuild (a section above loading in) doesn't land the bus again
+    // Every piece shares one start, so a rebuild (a section above loading in) doesn't drive the bus in again
     if (landStart === null) landStart = document.timeline.currentTime;
     const pieces = [];
     const play = (el, land, launch) => {
@@ -3525,11 +3521,7 @@ function applyOrder() {
     play(bus, frames, away);
 
     play(bus.querySelector('.bus-rainbow'), [
-      { offset: 0, opacity: 1, transform: 'scaleX(1)' },
-      { offset: 0.52, opacity: 1, transform: 'scaleX(0.9)' },
-      { offset: 0.73, opacity: 1, transform: 'scaleX(0)' },
-      { offset: 0.731, opacity: 0, transform: 'scaleX(0)' },
-      { offset: 1, opacity: 0, transform: 'scaleX(0)' },
+      { offset: 0, opacity: 0, transform: 'scaleX(0)' }, { offset: 1, opacity: 0, transform: 'scaleX(0)' },
     ], [
       { offset: 0, opacity: 0, transform: 'scaleX(0)' },
       { offset: 0.12, opacity: 0, transform: 'scaleX(0)' },
@@ -3557,11 +3549,11 @@ function applyOrder() {
       ]]);
     }
 
-    // The day's header dips as the bus lands on it
-    play(head, [
-      { offset: 0, transform: 'none' }, { offset: 0.73, transform: 'none' },
-      { offset: 0.79, transform: 'translateY(3px)' }, { offset: 0.88, transform: 'none' }, { offset: 1, transform: 'none' },
-    ]);
+    // A little bounce on the road, gone by the time it stops
+    const road = [];
+    for (let i = 0; i <= 14; i++) road.push({ offset: i * 0.05, transform: `translateY(${i % 2 ? -1.5 * (1 - i / 16) : 0}px)` });
+    road.push({ offset: 1, transform: 'translateY(0px)' });
+    play(bus.querySelector('img'), road);
 
     bus.querySelector('a').addEventListener('click', e => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return;       // opening it in a new tab still works
@@ -3581,11 +3573,11 @@ function applyOrder() {
         };
         requestAnimationFrame(watch);
         setTimeout(leave, LAUNCH_MS + 100);
-      }, Math.max(0, airborne));                              // touched in the air: it lands first
+      }, Math.max(0, airborne));                              // touched while driving in: it parks first
     });
   }
 
-  // Back from the link: the bus flies in again. The page can blink away and back while the link is opening,
+  // Back from the link: the bus drives in again. The page can blink away and back while the link is opening,
   // so only a real time away counts
   function reset() {
     if (!launching || !leftAt || Date.now() - leftAt < 5000) return;
@@ -3603,7 +3595,7 @@ function applyOrder() {
   setInterval(() => { if (!document.hidden) reset(); queue(); }, 30 * 1000);                               // a page left open gets the bus, and loses it, on time
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { reset(); queue(); } });
   window.addEventListener('pageshow', e => { if (e.persisted) { leftAt = Math.min(leftAt, Date.now() - 5000); reset(); } });
-  // It waits until the forecast is on screen, so nobody misses the landing
+  // It waits until the forecast is on screen, so nobody misses it driving in
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { seen.add(e.target); io.unobserve(e.target); queue(); } }), { threshold: 0.15 });
   grids.forEach(g => io.observe(g));
   const wait = () => setTimeout(() => { waited = true; queue(); }, WAIT_MS);
