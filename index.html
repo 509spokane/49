@@ -3425,9 +3425,10 @@ function applyOrder() {
   const BUS = { from: '2026-12-29', land: '2027-01-02', link: 'https://www.instagram.com/p/Dg879iWAtQ3/?evlk=d2cydmlrcnUweDdi' };
   // Landing and blast-off are two separate animations, each played once from its own start
   const LAND_MS = 2640, LAUNCH_MS = 1900;
+  const WAIT_MS = 5000;                                       // how long after the page has loaded the bus comes in
   const grids = ['weatherGrid', 'forecastGrid'].map(id => document.getElementById(id));
   const seen = new Set();
-  let grid = grids[1], lastKey = '', landStart = null, launching = false, leftAt = 0;
+  let grid = grids[1], lastKey = '', landStart = null, launching = false, leftAt = 0, waited = false;
 
   // The higher of the forecasts showing
   const pickGrid = () => grids.filter(g => g.offsetWidth)
@@ -3449,7 +3450,7 @@ function applyOrder() {
   }
 
   function startBus() {
-    if (launching) return;
+    if (launching || !waited) return;
     const to = pickGrid();
     if (to !== grid || !to) { clearBus(); if (!to) return; grid = to; }
     const col = pickColumn(), old = grid.querySelector('.bus-layer');
@@ -3604,7 +3605,8 @@ function applyOrder() {
   // It waits until the forecast is on screen, so nobody misses the landing
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { seen.add(e.target); io.unobserve(e.target); queue(); } }), { threshold: 0.15 });
   grids.forEach(g => io.observe(g));
-  queue();
+  const wait = () => setTimeout(() => { waited = true; queue(); }, WAIT_MS);
+  if (document.readyState === 'complete') wait(); else window.addEventListener('load', wait);
 })();
 </script>
 <script data-goatcounter="https://49status.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
