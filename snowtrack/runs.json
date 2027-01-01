@@ -570,6 +570,8 @@
   "WEST BASIN|Upper Concentrator"
  ],
  "2027-01-01": [
+  "CENTRAL BASIN GLADES|Hobbit Forest",
+  "CENTRAL BASIN GLADES|Ursulas Alley",
   "CENTRAL BASIN|Alpine Steel Lower",
   "CENTRAL BASIN|Alpine Steel Upper",
   "CENTRAL BASIN|Beaver Slide",
@@ -620,6 +622,7 @@
   "SUNRISE BASIN|Huckleberry Ridge",
   "SUNRISE BASIN|Little Bear",
   "SUNRISE BASIN|Lost Dutchman",
+  "SUNRISE BASIN|Moosetrack Corner",
   "SUNRISE BASIN|Sabre",
   "SUNRISE BASIN|Scimitar",
   "SUNRISE BASIN|Single Malt",
@@ -630,6 +633,7 @@
   "WEST BASIN|Cherub",
   "WEST BASIN|Concentrator",
   "WEST BASIN|Crusher",
+  "WEST BASIN|Easy Slide",
   "WEST BASIN|Gold Rush",
   "WEST BASIN|Green Beret",
   "WEST BASIN|Griz",
@@ -641,6 +645,7 @@
   "WEST BASIN|Sluice Box",
   "WEST BASIN|Stope",
   "WEST BASIN|Tailings",
-  "WEST BASIN|Upper Concentrator"
+  "WEST BASIN|Upper Concentrator",
+  "WEST BASIN|Virtue"
  ]
 }
